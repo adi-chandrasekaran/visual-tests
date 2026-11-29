@@ -1,62 +1,787 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BioScale · Molecular lineage explorer</title><link rel="stylesheet" href="bc-demo.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/molstar@5.4.2/build/viewer/molstar.css"><script src="https://cdn.jsdelivr.net/npm/molstar@5.4.2/build/viewer/molstar.js"></script></head><body><header><small>BC-DEMO-01 · ENHANCED TESTS 2</small><h1>Molecular lineage explorer</h1><p>Compare SYN-P1 records associated with fictional clones. Follow inherited sequence annotations and inspect independently authored schematic structures.</p></header><div id="context"></div>
-<div class="layout"><main><section class="card"><div class="bar"><h2>SYN-P1 · molecular records</h2><div class="actions"><label>Comparison <select id="layout-mode"><option value="overlay">Registered superposition</option><option value="side">Side by side</option></select></label><label>Representation <select id="representation"><option value="cartoon">Ribbon / cartoon</option><option value="molecular-surface">Molecular surface</option><option value="ball-and-stick">Ball and stick</option><option value="spacefill">Space-filling</option><option value="combined">Ribbon + surface</option></select></label><label><input id="differences" type="checkbox" checked> Mark sequence differences</label></div></div><div id="missing"></div><div id="view-panels" class="grid2"><div><div id="left-label" class="bar"></div><div id="viewer" class="viewer"></div></div><div id="right-panel" hidden><div id="right-label" class="bar"></div><div id="viewer-compare" class="viewer"></div></div></div><div class="legend">Clone colours identify records. Both schematic structures use a supplied shared coordinate frame; superposition is not an experimental structural alignment.</div></section><section class="card pad"><h2>Pre-aligned amino acid sequences</h2><div class="scroll" id="alignment"></div><p class="muted">Same-length synthetic records have supplied residue correspondence. Underlines mark differences between selected records. This is a displayed alignment, not an inferred evolutionary or clinical interpretation.</p></section><section class="card pad"><h2>Molecular history along the selected ancestry</h2><div id="history"></div></section></main><aside><section class="card pad"><h2>Residue inspector</h2><div id="residue-detail" class="inspector">Select a residue in the sequence or structure.</div><label class="control">Residue number <input id="residue" type="number" min="1" max="145" value="12"></label><div class="row"><button id="focus">Select / focus</button><button id="next-difference">Next difference</button></div></section><section class="card pad"><h2>Display controls</h2><label class="control">Surface opacity <input id="opacity" type="range" min="10" max="100" value="35"></label><label><input id="ligand" type="checkbox" checked> Synthetic ligand</label><label class="control"><input id="spin" type="checkbox"> Auto-rotate</label><div class="row"><button id="reset">Reset camera</button><button id="download">Download selected PDB</button></div></section><section class="card pad"><h2>Provenance</h2><p class="muted">MOL-BC-xx-Tn records: generated schematic PDB geometry, invented sequence, authored coordinate offsets and reduced side chains. The DEMO-V links are supplied cross-references, not inferred mutation consequences. Protein changes do not drive the cell illustration.</p><p id="record-ids" class="muted"></p></section></aside></div><p id="status" role="status">Loading viewer…</p><footer>Fictional demonstration data—not patient data or biological predictions. Four ordered snapshots, not calibrated durations. No uncertainty displays.</footer><script src="bc-demo.js"></script><script>
-BC.bind();const $=id=>document.getElementById(id);let state=BC.state,viewers=[],loaded=[],busy=false,pending=false,selected=Math.max(1,Math.min(145,Number(new URLSearchParams(location.search).get('residue'))||12));
-function makePdb(id,t){
-        const residues=[], segments=[];
-        const names=['ALA','LEU','GLU','LYS','VAL','SER','THR','GLY','ASP','ASN','ARG','ILE','PHE','TYR'];
-        const letters={ALA:'A',LEU:'L',GLU:'E',LYS:'K',VAL:'V',SER:'S',THR:'T',GLY:'G',ASP:'D',ASN:'N',ARG:'R',ILE:'I',PHE:'F',TYR:'Y'};
-        function add(x,y,z,secondary) { const resn=names[(residues.length*5+3)%names.length];residues.push({resi:residues.length+1,resn,letter:letters[resn],position:[x,y,z],secondary}); }
-        function helix(x,y,z,n,direction=1) {
-          const start=residues.length+1;
-          for(let i=0;i<n;i++){const a=i*100*Math.PI/180;add(x+2.3*Math.cos(a),y+direction*i*1.5,z+2.3*Math.sin(a),'helix');}
-          segments.push({type:'helix',start,end:residues.length});
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>BioScale · Molecular lineage explorer</title>
+    <link rel="stylesheet" href="bc-demo.css" />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/molstar@5.4.2/build/viewer/molstar.css"
+    />
+    <script src="https://cdn.jsdelivr.net/npm/molstar@5.4.2/build/viewer/molstar.js"></script>
+  </head>
+  <body>
+    <header>
+      <small>BC-DEMO-01 · ENHANCED TESTS 2</small>
+      <h1>Molecular lineage explorer</h1>
+      <p>
+        Compare SYN-P1 records associated with fictional clones. Follow
+        inherited sequence annotations and inspect independently authored
+        schematic structures.
+      </p>
+    </header>
+    <div id="context"></div>
+    <div class="layout">
+      <main>
+        <section class="card">
+          <div class="bar">
+            <h2>SYN-P1 · molecular records</h2>
+            <div class="actions">
+              <label
+                >Comparison
+                <select id="layout-mode">
+                  <option value="overlay">Registered superposition</option>
+                  <option value="side">Side by side</option>
+                </select></label
+              ><label
+                >Representation
+                <select id="representation">
+                  <option value="cartoon">Ribbon / cartoon</option>
+                  <option value="molecular-surface">Molecular surface</option>
+                  <option value="ball-and-stick">Ball and stick</option>
+                  <option value="spacefill">Space-filling</option>
+                  <option value="combined">Ribbon + surface</option>
+                </select></label
+              ><label
+                ><input id="differences" type="checkbox" checked /> Mark
+                sequence differences</label
+              >
+            </div>
+          </div>
+          <div id="missing"></div>
+          <div id="view-panels" class="grid2">
+            <div>
+              <div id="left-label" class="bar"></div>
+              <div id="viewer" class="viewer"></div>
+            </div>
+            <div id="right-panel" hidden>
+              <div id="right-label" class="bar"></div>
+              <div id="viewer-compare" class="viewer"></div>
+            </div>
+          </div>
+          <div class="legend">
+            Clone colours identify records. Both schematic structures use a
+            supplied shared coordinate frame; superposition is not an
+            experimental structural alignment.
+          </div>
+        </section>
+        <section class="card pad">
+          <h2>Pre-aligned amino acid sequences</h2>
+          <div class="scroll" id="alignment"></div>
+          <p class="muted">
+            Same-length synthetic records have supplied residue correspondence.
+            Underlines mark differences between selected records. This is a
+            displayed alignment, not an inferred evolutionary or clinical
+            interpretation.
+          </p>
+        </section>
+        <section class="card pad">
+          <h2>Molecular history along the selected ancestry</h2>
+          <div id="history"></div>
+        </section>
+      </main>
+      <aside>
+        <section class="card pad">
+          <h2>Residue inspector</h2>
+          <div id="residue-detail" class="inspector">
+            Select a residue in the sequence or structure.
+          </div>
+          <label class="control"
+            >Residue number
+            <input id="residue" type="number" min="1" max="145" value="12"
+          /></label>
+          <div class="row">
+            <button id="focus">Select / focus</button
+            ><button id="next-difference">Next difference</button>
+          </div>
+        </section>
+        <section class="card pad">
+          <h2>Display controls</h2>
+          <label class="control"
+            >Surface opacity
+            <input
+              id="opacity"
+              type="range"
+              min="10"
+              max="100"
+              value="35" /></label
+          ><label
+            ><input id="ligand" type="checkbox" checked /> Synthetic
+            ligand</label
+          ><label class="control"
+            ><input id="spin" type="checkbox" /> Auto-rotate</label
+          >
+          <div class="row">
+            <button id="reset">Reset camera</button
+            ><button id="download">Download selected PDB</button>
+          </div>
+        </section>
+        <section class="card pad">
+          <h2>Provenance</h2>
+          <p class="muted">
+            MOL-BC-xx-Tn records: generated schematic PDB geometry, invented
+            sequence, authored coordinate offsets and reduced side chains. The
+            DEMO-V links are supplied cross-references, not inferred mutation
+            consequences. Protein changes do not drive the cell illustration.
+          </p>
+          <p id="record-ids" class="muted"></p>
+        </section>
+      </aside>
+    </div>
+    <p id="status" role="status">Loading viewer…</p>
+    <footer>
+      Fictional demonstration data—not patient data or biological predictions.
+      Four ordered snapshots, not calibrated durations. No uncertainty displays.
+    </footer>
+    <script src="bc-demo.js"></script>
+    <script>
+      BC.bind();
+      const $ = (id) => document.getElementById(id);
+      let state = BC.state,
+        viewers = [],
+        loaded = [],
+        busy = false,
+        pending = false,
+        selected = Math.max(
+          1,
+          Math.min(
+            145,
+            Number(new URLSearchParams(location.search).get("residue")) || 12,
+          ),
+        );
+      function makePdb(id, t) {
+        const residues = [],
+          segments = [];
+        const names = [
+          "ALA",
+          "LEU",
+          "GLU",
+          "LYS",
+          "VAL",
+          "SER",
+          "THR",
+          "GLY",
+          "ASP",
+          "ASN",
+          "ARG",
+          "ILE",
+          "PHE",
+          "TYR",
+        ];
+        const letters = {
+          ALA: "A",
+          LEU: "L",
+          GLU: "E",
+          LYS: "K",
+          VAL: "V",
+          SER: "S",
+          THR: "T",
+          GLY: "G",
+          ASP: "D",
+          ASN: "N",
+          ARG: "R",
+          ILE: "I",
+          PHE: "F",
+          TYR: "Y",
+        };
+        function add(x, y, z, secondary) {
+          const resn = names[(residues.length * 5 + 3) % names.length];
+          residues.push({
+            resi: residues.length + 1,
+            resn,
+            letter: letters[resn],
+            position: [x, y, z],
+            secondary,
+          });
         }
-        function strand(x,y,z,n,direction) {const start=residues.length+1;for(let i=0;i<n;i++)add(x+(i%2)*.65,y+direction*i*3.3,z+(i%2)*.65,'sheet');segments.push({type:'sheet',start,end:residues.length});}
-        function loop(to,n,bend=4) {const from=residues.at(-1).position;for(let i=1;i<=n;i++){const t=i/(n+1);add(from[0]*(1-t)+to[0]*t+Math.sin(t*Math.PI)*bend,from[1]*(1-t)+to[1]*t,from[2]*(1-t)+to[2]*t+Math.sin(t*Math.PI)*3,'loop');}}
-        helix(-11,-13,0,19);loop([-3,13,2],8);strand(-3,13,2,9,-1);loop([2,-13,2],6,-3);strand(2,-13,2,9,1);
-        loop([13,13,-1],8);helix(11,13,-1,19,-1);loop([7,-13,-5],8,-4);strand(7,-13,-5,9,1);loop([12,13,-6],6,3);strand(12,13,-6,9,-1);
-        loop([-1,-13,-10],9,-4);helix(-3,-13,-10,19);loop([-9,16,-8],7,2);
-        const recordData=BC.molecular(id,t), aa={A:'ALA',C:'CYS',D:'ASP',E:'GLU',F:'PHE',G:'GLY',H:'HIS',I:'ILE',K:'LYS',L:'LEU',M:'MET',N:'ASN',P:'PRO',Q:'GLN',R:'ARG',S:'SER',T:'THR',V:'VAL',W:'TRP',Y:'TYR'};
-        residues.forEach((r,i)=>{r.letter=recordData.sequence[i];r.resn=aa[r.letter];
+        function helix(x, y, z, n, direction = 1) {
+          const start = residues.length + 1;
+          for (let i = 0; i < n; i++) {
+            const a = (i * 100 * Math.PI) / 180;
+            add(
+              x + 2.3 * Math.cos(a),
+              y + direction * i * 1.5,
+              z + 2.3 * Math.sin(a),
+              "helix",
+            );
+          }
+          segments.push({ type: "helix", start, end: residues.length });
+        }
+        function strand(x, y, z, n, direction) {
+          const start = residues.length + 1;
+          for (let i = 0; i < n; i++)
+            add(
+              x + (i % 2) * 0.65,
+              y + direction * i * 3.3,
+              z + (i % 2) * 0.65,
+              "sheet",
+            );
+          segments.push({ type: "sheet", start, end: residues.length });
+        }
+        function loop(to, n, bend = 4) {
+          const from = residues.at(-1).position;
+          for (let i = 1; i <= n; i++) {
+            const t = i / (n + 1);
+            add(
+              from[0] * (1 - t) + to[0] * t + Math.sin(t * Math.PI) * bend,
+              from[1] * (1 - t) + to[1] * t,
+              from[2] * (1 - t) + to[2] * t + Math.sin(t * Math.PI) * 3,
+              "loop",
+            );
+          }
+        }
+        helix(-11, -13, 0, 19);
+        loop([-3, 13, 2], 8);
+        strand(-3, 13, 2, 9, -1);
+        loop([2, -13, 2], 6, -3);
+        strand(2, -13, 2, 9, 1);
+        loop([13, 13, -1], 8);
+        helix(11, 13, -1, 19, -1);
+        loop([7, -13, -5], 8, -4);
+        strand(7, -13, -5, 9, 1);
+        loop([12, 13, -6], 6, 3);
+        strand(12, 13, -6, 9, -1);
+        loop([-1, -13, -10], 9, -4);
+        helix(-3, -13, -10, 19);
+        loop([-9, 16, -8], 7, 2);
+        const recordData = BC.molecular(id, t),
+          aa = {
+            A: "ALA",
+            C: "CYS",
+            D: "ASP",
+            E: "GLU",
+            F: "PHE",
+            G: "GLY",
+            H: "HIS",
+            I: "ILE",
+            K: "LYS",
+            L: "LEU",
+            M: "MET",
+            N: "ASN",
+            P: "PRO",
+            Q: "GLN",
+            R: "ARG",
+            S: "SER",
+            T: "THR",
+            V: "VAL",
+            W: "TRP",
+            Y: "TYR",
+          };
+        residues.forEach((r, i) => {
+          r.letter = recordData.sequence[i];
+          r.resn = aa[r.letter];
           // Independently authored record-shape offsets, not mutation-effect predictions.
-          const profiles=[[0,0,0],[.25,.1,.2],[-.3,.15,-.1],[.4,-.15,.3]],p=profiles[BC.clones.indexOf(BC.clone(id))];
-          r.position=r.position.map((v,j)=>v+p[j]*Math.sin(i*.17)*(1+t*.08));});
-        function record(fields) {const row=Array(80).fill(' ');for(const [offset,width,value,right]of fields){const text=right?String(value).padStart(width):String(value).padEnd(width);for(let i=0;i<width;i++)row[offset+i]=text[i]||' ';}return row.join('');}
-        const pdb=['HEADER    INVENTED VISUALIZATION TEST','TITLE     BIOSCALE SYNTHETIC FOLD - NOT VALIDATED BIOLOGY'];
-        let helixId=0,sheetId=0;
+          const profiles = [
+              [0, 0, 0],
+              [0.25, 0.1, 0.2],
+              [-0.3, 0.15, -0.1],
+              [0.4, -0.15, 0.3],
+            ],
+            p = profiles[BC.clones.indexOf(BC.clone(id))];
+          r.position = r.position.map(
+            (v, j) => v + p[j] * Math.sin(i * 0.17) * (1 + t * 0.08),
+          );
+        });
+        function record(fields) {
+          const row = Array(80).fill(" ");
+          for (const [offset, width, value, right] of fields) {
+            const text = right
+              ? String(value).padStart(width)
+              : String(value).padEnd(width);
+            for (let i = 0; i < width; i++) row[offset + i] = text[i] || " ";
+          }
+          return row.join("");
+        }
+        const pdb = [
+          "HEADER    INVENTED VISUALIZATION TEST",
+          "TITLE     BIOSCALE SYNTHETIC FOLD - NOT VALIDATED BIOLOGY",
+        ];
+        let helixId = 0,
+          sheetId = 0;
         // PDB record types must be contiguous: interleaving HELIX and SHEET blocks loses earlier annotations.
-        segments.slice().sort((a,b)=>a.type.localeCompare(b.type)).forEach(s=>{
-          const a=residues[s.start-1],b=residues[s.end-1];
-          if(s.type==='helix'){const id=++helixId;pdb.push(record([[0,6,'HELIX '],[7,3,id,true],[11,3,'H'+id],[15,3,a.resn],[19,1,'A'],[21,4,s.start,true],[27,3,b.resn],[31,1,'A'],[33,4,s.end,true],[38,2,1,true],[71,5,s.end-s.start+1,true]]));}
-          else {const id=++sheetId;pdb.push(record([[0,6,'SHEET '],[7,3,id,true],[11,3,'S1'],[14,2,4,true],[17,3,a.resn],[21,1,'A'],[22,4,s.start,true],[28,3,b.resn],[32,1,'A'],[33,4,s.end,true],[38,2,id===1?0:-1,true]]));}
+        segments
+          .slice()
+          .sort((a, b) => a.type.localeCompare(b.type))
+          .forEach((s) => {
+            const a = residues[s.start - 1],
+              b = residues[s.end - 1];
+            if (s.type === "helix") {
+              const id = ++helixId;
+              pdb.push(
+                record([
+                  [0, 6, "HELIX "],
+                  [7, 3, id, true],
+                  [11, 3, "H" + id],
+                  [15, 3, a.resn],
+                  [19, 1, "A"],
+                  [21, 4, s.start, true],
+                  [27, 3, b.resn],
+                  [31, 1, "A"],
+                  [33, 4, s.end, true],
+                  [38, 2, 1, true],
+                  [71, 5, s.end - s.start + 1, true],
+                ]),
+              );
+            } else {
+              const id = ++sheetId;
+              pdb.push(
+                record([
+                  [0, 6, "SHEET "],
+                  [7, 3, id, true],
+                  [11, 3, "S1"],
+                  [14, 2, 4, true],
+                  [17, 3, a.resn],
+                  [21, 1, "A"],
+                  [22, 4, s.start, true],
+                  [28, 3, b.resn],
+                  [32, 1, "A"],
+                  [33, 4, s.end, true],
+                  [38, 2, id === 1 ? 0 : -1, true],
+                ]),
+              );
+            }
+          });
+        let serial = 0;
+        function atom(name, resn, chain, resi, point, element, hetero = false) {
+          pdb.push(
+            record([
+              [0, 6, hetero ? "HETATM" : "ATOM  "],
+              [6, 5, ++serial, true],
+              [12, 4, " " + name.padEnd(3)],
+              [17, 3, resn],
+              [21, 1, chain],
+              [22, 4, resi, true],
+              [30, 8, point[0].toFixed(3), true],
+              [38, 8, point[1].toFixed(3), true],
+              [46, 8, point[2].toFixed(3), true],
+              [54, 6, "1.00", true],
+              [60, 6, "20.00", true],
+              [76, 2, element, true],
+            ]),
+          );
+        }
+        residues.forEach((r, i) => {
+          const p = r.position,
+            prev = residues[Math.max(0, i - 1)].position,
+            next = residues[Math.min(residues.length - 1, i + 1)].position;
+          let tangent = next.map((v, j) => v - prev[j]);
+          const length = Math.hypot(...tangent) || 1;
+          tangent = tangent.map((v) => v / length);
+          let normal = [-tangent[1], tangent[0], 0.3];
+          const norm = Math.hypot(...normal);
+          normal = normal.map((v) => v / norm);
+          const offset = (a, b) =>
+            p.map((v, j) => v + a * tangent[j] + b * normal[j]);
+          atom("N", r.resn, "A", r.resi, offset(-1.2, 0), "N");
+          atom("CA", r.resn, "A", r.resi, p, "C");
+          atom("C", r.resn, "A", r.resi, offset(1.2, 0), "C");
+          atom("O", r.resn, "A", r.resi, offset(1.3, 1.1), "O");
+          if (r.resn !== "GLY")
+            atom("CB", r.resn, "A", r.resi, offset(0, -1.45), "C");
         });
-        let serial=0;
-        function atom(name,resn,chain,resi,point,element,hetero=false) {pdb.push(record([[0,6,hetero?'HETATM':'ATOM  '],[6,5,++serial,true],[12,4,' '+name.padEnd(3)],[17,3,resn],[21,1,chain],[22,4,resi,true],[30,8,point[0].toFixed(3),true],[38,8,point[1].toFixed(3),true],[46,8,point[2].toFixed(3),true],[54,6,'1.00',true],[60,6,'20.00',true],[76,2,element,true]]));}
-        residues.forEach((r,i)=>{
-          const p=r.position,prev=residues[Math.max(0,i-1)].position,next=residues[Math.min(residues.length-1,i+1)].position;
-          let tangent=next.map((v,j)=>v-prev[j]);const length=Math.hypot(...tangent)||1;tangent=tangent.map(v=>v/length);
-          let normal=[-tangent[1],tangent[0],.3];const norm=Math.hypot(...normal);normal=normal.map(v=>v/norm);
-          const offset=(a,b)=>p.map((v,j)=>v+a*tangent[j]+b*normal[j]);
-          atom('N',r.resn,'A',r.resi,offset(-1.2,0),'N');atom('CA',r.resn,'A',r.resi,p,'C');atom('C',r.resn,'A',r.resi,offset(1.2,0),'C');atom('O',r.resn,'A',r.resi,offset(1.3,1.1),'O');if(r.resn!=='GLY')atom('CB',r.resn,'A',r.resi,offset(0,-1.45),'C');
-        });
-        pdb.push('TER');
-        const ligandStart=serial+1;
-        for(let i=0;i<6;i++){const a=i*Math.PI/3;atom('C'+(i+1),'LIG','B',201,[5+1.4*Math.cos(a),1.4*Math.sin(a),5],'C',true);}
-        atom('O1','LIG','B',201,[7.6,0,5],'O',true);atom('N1','LIG','B',201,[2.4,0,5],'N',true);
-        for(let i=0;i<6;i++)pdb.push('CONECT'+String(ligandStart+i).padStart(5)+String(ligandStart+(i+1)%6).padStart(5));
-        pdb.push('CONECT'+String(ligandStart).padStart(5)+String(ligandStart+6).padStart(5),'CONECT'+String(ligandStart+3).padStart(5)+String(ligandStart+7).padStart(5),'END');
-        const pdbText=pdb.join('\n');
+        pdb.push("TER");
+        const ligandStart = serial + 1;
+        for (let i = 0; i < 6; i++) {
+          const a = (i * Math.PI) / 3;
+          atom(
+            "C" + (i + 1),
+            "LIG",
+            "B",
+            201,
+            [5 + 1.4 * Math.cos(a), 1.4 * Math.sin(a), 5],
+            "C",
+            true,
+          );
+        }
+        atom("O1", "LIG", "B", 201, [7.6, 0, 5], "O", true);
+        atom("N1", "LIG", "B", 201, [2.4, 0, 5], "N", true);
+        for (let i = 0; i < 6; i++)
+          pdb.push(
+            "CONECT" +
+              String(ligandStart + i).padStart(5) +
+              String(ligandStart + ((i + 1) % 6)).padStart(5),
+          );
+        pdb.push(
+          "CONECT" +
+            String(ligandStart).padStart(5) +
+            String(ligandStart + 6).padStart(5),
+          "CONECT" +
+            String(ligandStart + 3).padStart(5) +
+            String(ligandStart + 7).padStart(5),
+          "END",
+        );
+        const pdbText = pdb.join("\n");
 
-return {pdbText,residues};}
-async function getViewer(i){if(viewers[i])return viewers[i];const viewer=await molstar.Viewer.create(i?'viewer-compare':'viewer',{layoutIsExpanded:false,layoutShowControls:false,layoutShowSequence:false,layoutShowLog:false,layoutShowLeftPanel:false,layoutShowRemoteState:false,viewportShowExpand:false,viewportShowAnimation:false,extensions:[],volumeStreamingDisabled:true});viewer.plugin.canvas3d.setProps({renderer:{backgroundColor:0xf7fafb}});viewer.plugin.behaviors.interaction.click.subscribe(event=>{const loci=event.current?.loci;if(loci?.kind!=='element-loci'||!loci.elements.length)return;const e=loci.elements[0],set=e.indices,index=typeof set==='number'?new Int32Array(new Float64Array([set]).buffer)[0]:set[0],a=e.unit.elements[index],h=e.unit.model.atomicHierarchy,ri=h.residueAtomSegments.index[a];select(h.residues.auth_seq_id.value(ri),false);});viewers[i]=viewer;return viewer;}
-async function addRecord(viewer,id,t){const generated=makePdb(id,t),p=viewer.plugin,raw=await p.builders.data.rawData({data:generated.pdbText,label:id+' · T'+t}),trajectory=await p.builders.structure.parseTrajectory(raw,'pdb'),model=await p.builders.structure.createModel(trajectory),structure=await p.builders.structure.createStructure(model),polymer=await p.builders.structure.tryCreateComponentStatic(structure,'polymer'),ligand=await p.builders.structure.tryCreateComponentStatic(structure,'ligand'),mode=$('representation').value,color=parseInt(BC.clone(id).color.slice(1),16),alpha=+$('opacity').value/100;
- const add=async(type,params={})=>p.builders.structure.representation.addRepresentation(polymer,{type,typeParams:{quality:'medium',...params},color:'uniform',colorParams:{value:color}});
- if(mode==='combined'){await add('cartoon');await add('molecular-surface',{alpha,resolution:1});}else await add(mode,mode==='molecular-surface'?{alpha,resolution:1}:{});if($('ligand').checked&&ligand)await p.builders.structure.representation.addRepresentation(ligand,{type:'ball-and-stick',color:'element-symbol'});return {id,t,structure,viewer,generated};}
-function lociFor(record,resi){const s=record.structure.cell.obj.data,elements=[];for(const unit of s.units){if(unit.kind!==0)continue;const indices=[];for(let i=0;i<unit.elements.length;i++){const a=unit.elements[i],h=unit.model.atomicHierarchy,ri=h.residueAtomSegments.index[a],ci=h.chainAtomSegments.index[a];if(h.residues.auth_seq_id.value(ri)===resi&&h.chains.auth_asym_id.value(ci)==='A')indices.push(i);}if(indices.length)elements.push({unit,indices:Int32Array.from(indices)});}return {kind:'element-loci',structure:s,elements};}
-function select(n,focus=false){if(!Number.isInteger(n)||n<1||n>145)return;selected=n;$('residue').value=n;const a=BC.molecular(state.clone,state.observation),b=state.compare?BC.molecular(state.compare,state.observation):null;const annotation=BC.variants.find(v=>v.residue===n);$('residue-detail').innerHTML='<b>Residue '+n+' · SYN-P1</b><p>'+state.clone+': '+(a?a.sequence[n-1]:'No record')+(state.compare?'<br>'+state.compare+': '+(b?b.sequence[n-1]:'No record'):'')+'</p>'+(annotation?'<p>'+annotation.id+' · supplied genomic cross-reference '+annotation.chr+':'+annotation.position+' · first record T'+annotation.observation+'</p>':'<p>No variant annotation at this residue.</p>');const seen=new Set();loaded.forEach(r=>{const p=r.viewer.plugin;if(!seen.has(p)){p.managers.interactivity.lociSelects.deselectAll();seen.add(p);}const loci=lociFor(r,n);p.managers.interactivity.lociSelects.select({loci});if(focus)p.managers.camera.focusLoci(loci,{durationMs:150,minRadius:7});});document.querySelectorAll('[data-residue]').forEach(b=>b.style.outline=+b.dataset.residue===n?'2px solid #29414a':'');}
-function details(s){const a=BC.molecular(s.clone,s.observation),b=s.compare?BC.molecular(s.compare,s.observation):null;const records=[a?{clone:s.clone,...a}:null,b?{clone:s.compare,...b}:null].filter(Boolean);$('alignment').innerHTML=records.length?'<table><tbody>'+records.map(r=>'<tr><th style="color:'+BC.clone(r.clone).color+'">'+r.clone+'</th>'+Array.from(r.sequence).map((letter,i)=>'<td style="padding:2px"><button class="residue '+($('differences').checked&&a&&b&&a.sequence[i]!==b.sequence[i]?'changed':'')+'" data-residue="'+(i+1)+'" title="'+r.clone+' residue '+(i+1)+'">'+letter+'</button></td>').join('')+'</tr>').join('')+'</tbody></table>':'<div class="missing">No molecular record for the selected snapshot.</div>';document.querySelectorAll('[data-residue]').forEach(b=>b.onclick=()=>select(+b.dataset.residue,true));$('history').innerHTML=BC.path(s.clone).map(c=>'<div class="chip" style="--clone:'+c.color+'"><b>'+c.id+'</b> '+BC.observations.map((_,t)=>BC.available(c.id,t)?'<button data-record="'+c.id+':'+t+'" style="margin:3px">T'+t+'</button>':'').join('')+'</div>').join('');document.querySelectorAll('[data-record]').forEach(b=>b.onclick=()=>{const[id,t]=b.dataset.record.split(':');BC.set({clone:id,observation:+t});});$('record-ids').textContent=records.map(r=>r.id).join(' · ');}
-async function render(){if(busy){pending=true;return;}busy=true;try{do{pending=false;const s={...state};$('status').textContent='Loading molecular records…';details(s);const a=BC.molecular(s.clone,s.observation),b=s.compare?BC.molecular(s.compare,s.observation):null,side=$('layout-mode').value==='side';$('view-panels').className=side&&s.compare?'grid2':'';$('right-panel').hidden=!(side&&s.compare);$('missing').innerHTML=(!a?'<div class="missing">'+s.clone+' has no molecular record at T'+s.observation+'.</div>':'')+(s.compare&&!b?'<div class="missing">Comparison '+s.compare+' has no molecular record at T'+s.observation+'.</div>':'');$('left-label').textContent=s.clone+(s.compare&&!side?' + '+s.compare:'')+' · T'+s.observation;$('right-label').textContent=(s.compare||'')+' · T'+s.observation;loaded=[];const left=await getViewer(0);await left.plugin.clear();if(viewers[1])await viewers[1].plugin.clear();if(a)loaded.push(await addRecord(left,s.clone,s.observation));if(b)loaded.push(await addRecord(side?await getViewer(1):left,s.compare,s.observation));viewers.forEach(v=>v.plugin.managers.camera.reset(undefined,0));select(selected);$('status').textContent='Ready · Mol* · '+loaded.length+' molecular record(s) · registered illustrative frame';}while(pending);}catch(e){$('status').textContent='Error · '+e.message;console.error(e);}finally{busy=false;}}
-['layout-mode','representation','opacity','ligand'].forEach(id=>$(id).onchange=render);$('differences').onchange=()=>{details(state);select(selected);};$('focus').onclick=()=>select(+$('residue').value,true);$('next-difference').onclick=()=>{const a=BC.molecular(state.clone,state.observation),b=state.compare?BC.molecular(state.compare,state.observation):null;const indices=a&&b?Array.from(a.sequence).flatMap((x,i)=>x!==b.sequence[i]?[i+1]:[]):BC.inherited(state.clone,state.observation).map(v=>v.residue);if(indices.length)select(indices.find(n=>n>selected)||indices[0],true);};$('spin').onchange=()=>viewers.forEach(v=>v.plugin.canvas3d.setProps({trackball:{animate:$('spin').checked?{name:'spin',params:{speed:.3}}:{name:'off',params:{}}}}));$('reset').onclick=()=>viewers.forEach(v=>v.plugin.managers.camera.reset(undefined,200));$('download').onclick=()=>{if(BC.available(state.clone,state.observation))BC.download('BC-DEMO-01-'+state.clone+'-T'+state.observation+'.pdb',makePdb(state.clone,state.observation).pdbText,'chemical/x-pdb');};BC.subscribe(s=>{state=s;render();});
-window.addEventListener('message',e=>{if(e.source===parent&&parent!==window&&e.data?.type==='BC2_FOCUS_RESIDUE'&&Number.isInteger(e.data.residue)&&e.data.residue>=1&&e.data.residue<=145){selected=e.data.residue;select(selected,true);}});
-</script></body></html>
+        return { pdbText, residues };
+      }
+      async function getViewer(i) {
+        if (viewers[i]) return viewers[i];
+        const viewer = await molstar.Viewer.create(
+          i ? "viewer-compare" : "viewer",
+          {
+            layoutIsExpanded: false,
+            layoutShowControls: false,
+            layoutShowSequence: false,
+            layoutShowLog: false,
+            layoutShowLeftPanel: false,
+            layoutShowRemoteState: false,
+            viewportShowExpand: false,
+            viewportShowAnimation: false,
+            extensions: [],
+            volumeStreamingDisabled: true,
+          },
+        );
+        viewer.plugin.canvas3d.setProps({
+          renderer: { backgroundColor: 0xf7fafb },
+        });
+        viewer.plugin.behaviors.interaction.click.subscribe((event) => {
+          const loci = event.current?.loci;
+          if (loci?.kind !== "element-loci" || !loci.elements.length) return;
+          const e = loci.elements[0],
+            set = e.indices,
+            index =
+              typeof set === "number"
+                ? new Int32Array(new Float64Array([set]).buffer)[0]
+                : set[0],
+            a = e.unit.elements[index],
+            h = e.unit.model.atomicHierarchy,
+            ri = h.residueAtomSegments.index[a];
+          select(h.residues.auth_seq_id.value(ri), false);
+        });
+        viewers[i] = viewer;
+        return viewer;
+      }
+      async function addRecord(viewer, id, t) {
+        const generated = makePdb(id, t),
+          p = viewer.plugin,
+          raw = await p.builders.data.rawData({
+            data: generated.pdbText,
+            label: id + " · T" + t,
+          }),
+          trajectory = await p.builders.structure.parseTrajectory(raw, "pdb"),
+          model = await p.builders.structure.createModel(trajectory),
+          structure = await p.builders.structure.createStructure(model),
+          polymer = await p.builders.structure.tryCreateComponentStatic(
+            structure,
+            "polymer",
+          ),
+          ligand = await p.builders.structure.tryCreateComponentStatic(
+            structure,
+            "ligand",
+          ),
+          mode = $("representation").value,
+          color = parseInt(BC.clone(id).color.slice(1), 16),
+          alpha = +$("opacity").value / 100;
+        const add = async (type, params = {}) =>
+          p.builders.structure.representation.addRepresentation(polymer, {
+            type,
+            typeParams: { quality: "medium", ...params },
+            color: "uniform",
+            colorParams: { value: color },
+          });
+        if (mode === "combined") {
+          await add("cartoon");
+          await add("molecular-surface", { alpha, resolution: 1 });
+        } else
+          await add(
+            mode,
+            mode === "molecular-surface" ? { alpha, resolution: 1 } : {},
+          );
+        if ($("ligand").checked && ligand)
+          await p.builders.structure.representation.addRepresentation(ligand, {
+            type: "ball-and-stick",
+            color: "element-symbol",
+          });
+        return { id, t, structure, viewer, generated };
+      }
+      function lociFor(record, resi) {
+        const s = record.structure.cell.obj.data,
+          elements = [];
+        for (const unit of s.units) {
+          if (unit.kind !== 0) continue;
+          const indices = [];
+          for (let i = 0; i < unit.elements.length; i++) {
+            const a = unit.elements[i],
+              h = unit.model.atomicHierarchy,
+              ri = h.residueAtomSegments.index[a],
+              ci = h.chainAtomSegments.index[a];
+            if (
+              h.residues.auth_seq_id.value(ri) === resi &&
+              h.chains.auth_asym_id.value(ci) === "A"
+            )
+              indices.push(i);
+          }
+          if (indices.length)
+            elements.push({ unit, indices: Int32Array.from(indices) });
+        }
+        return { kind: "element-loci", structure: s, elements };
+      }
+      function select(n, focus = false) {
+        if (!Number.isInteger(n) || n < 1 || n > 145) return;
+        selected = n;
+        $("residue").value = n;
+        const a = BC.molecular(state.clone, state.observation),
+          b = state.compare
+            ? BC.molecular(state.compare, state.observation)
+            : null;
+        const annotation = BC.variants.find((v) => v.residue === n);
+        $("residue-detail").innerHTML =
+          "<b>Residue " +
+          n +
+          " · SYN-P1</b><p>" +
+          state.clone +
+          ": " +
+          (a ? a.sequence[n - 1] : "No record") +
+          (state.compare
+            ? "<br>" +
+              state.compare +
+              ": " +
+              (b ? b.sequence[n - 1] : "No record")
+            : "") +
+          "</p>" +
+          (annotation
+            ? "<p>" +
+              annotation.id +
+              " · supplied genomic cross-reference " +
+              annotation.chr +
+              ":" +
+              annotation.position +
+              " · first record T" +
+              annotation.observation +
+              "</p>"
+            : "<p>No variant annotation at this residue.</p>");
+        const seen = new Set();
+        loaded.forEach((r) => {
+          const p = r.viewer.plugin;
+          if (!seen.has(p)) {
+            p.managers.interactivity.lociSelects.deselectAll();
+            seen.add(p);
+          }
+          const loci = lociFor(r, n);
+          p.managers.interactivity.lociSelects.select({ loci });
+          if (focus)
+            p.managers.camera.focusLoci(loci, {
+              durationMs: 150,
+              minRadius: 7,
+            });
+        });
+        document
+          .querySelectorAll("[data-residue]")
+          .forEach(
+            (b) =>
+              (b.style.outline =
+                +b.dataset.residue === n ? "2px solid #29414a" : ""),
+          );
+      }
+      function details(s) {
+        const a = BC.molecular(s.clone, s.observation),
+          b = s.compare ? BC.molecular(s.compare, s.observation) : null;
+        const records = [
+          a ? { clone: s.clone, ...a } : null,
+          b ? { clone: s.compare, ...b } : null,
+        ].filter(Boolean);
+        $("alignment").innerHTML = records.length
+          ? "<table><tbody>" +
+            records
+              .map(
+                (r) =>
+                  '<tr><th style="color:' +
+                  BC.clone(r.clone).color +
+                  '">' +
+                  r.clone +
+                  "</th>" +
+                  Array.from(r.sequence)
+                    .map(
+                      (letter, i) =>
+                        '<td style="padding:2px"><button class="residue ' +
+                        ($("differences").checked &&
+                        a &&
+                        b &&
+                        a.sequence[i] !== b.sequence[i]
+                          ? "changed"
+                          : "") +
+                        '" data-residue="' +
+                        (i + 1) +
+                        '" title="' +
+                        r.clone +
+                        " residue " +
+                        (i + 1) +
+                        '">' +
+                        letter +
+                        "</button></td>",
+                    )
+                    .join("") +
+                  "</tr>",
+              )
+              .join("") +
+            "</tbody></table>"
+          : '<div class="missing">No molecular record for the selected snapshot.</div>';
+        document
+          .querySelectorAll("[data-residue]")
+          .forEach((b) => (b.onclick = () => select(+b.dataset.residue, true)));
+        $("history").innerHTML = BC.path(s.clone)
+          .map(
+            (c) =>
+              '<div class="chip" style="--clone:' +
+              c.color +
+              '"><b>' +
+              c.id +
+              "</b> " +
+              BC.observations
+                .map((_, t) =>
+                  BC.available(c.id, t)
+                    ? '<button data-record="' +
+                      c.id +
+                      ":" +
+                      t +
+                      '" style="margin:3px">T' +
+                      t +
+                      "</button>"
+                    : "",
+                )
+                .join("") +
+              "</div>",
+          )
+          .join("");
+        document.querySelectorAll("[data-record]").forEach(
+          (b) =>
+            (b.onclick = () => {
+              const [id, t] = b.dataset.record.split(":");
+              BC.set({ clone: id, observation: +t });
+            }),
+        );
+        $("record-ids").textContent = records.map((r) => r.id).join(" · ");
+      }
+      async function render() {
+        if (busy) {
+          pending = true;
+          return;
+        }
+        busy = true;
+        try {
+          do {
+            pending = false;
+            const s = { ...state };
+            $("status").textContent = "Loading molecular records…";
+            details(s);
+            const a = BC.molecular(s.clone, s.observation),
+              b = s.compare ? BC.molecular(s.compare, s.observation) : null,
+              side = $("layout-mode").value === "side";
+            $("view-panels").className = side && s.compare ? "grid2" : "";
+            $("right-panel").hidden = !(side && s.compare);
+            $("missing").innerHTML =
+              (!a
+                ? '<div class="missing">' +
+                  s.clone +
+                  " has no molecular record at T" +
+                  s.observation +
+                  ".</div>"
+                : "") +
+              (s.compare && !b
+                ? '<div class="missing">Comparison ' +
+                  s.compare +
+                  " has no molecular record at T" +
+                  s.observation +
+                  ".</div>"
+                : "");
+            $("left-label").textContent =
+              s.clone +
+              (s.compare && !side ? " + " + s.compare : "") +
+              " · T" +
+              s.observation;
+            $("right-label").textContent =
+              (s.compare || "") + " · T" + s.observation;
+            loaded = [];
+            const left = await getViewer(0);
+            await left.plugin.clear();
+            if (viewers[1]) await viewers[1].plugin.clear();
+            if (a) loaded.push(await addRecord(left, s.clone, s.observation));
+            if (b)
+              loaded.push(
+                await addRecord(
+                  side ? await getViewer(1) : left,
+                  s.compare,
+                  s.observation,
+                ),
+              );
+            viewers.forEach((v) =>
+              v.plugin.managers.camera.reset(undefined, 0),
+            );
+            select(selected);
+            $("status").textContent =
+              "Ready · Mol* · " +
+              loaded.length +
+              " molecular record(s) · registered illustrative frame";
+          } while (pending);
+        } catch (e) {
+          $("status").textContent = "Error · " + e.message;
+          console.error(e);
+        } finally {
+          busy = false;
+        }
+      }
+      ["layout-mode", "representation", "opacity", "ligand"].forEach(
+        (id) => ($(id).onchange = render),
+      );
+      $("differences").onchange = () => {
+        details(state);
+        select(selected);
+      };
+      $("focus").onclick = () => select(+$("residue").value, true);
+      $("next-difference").onclick = () => {
+        const a = BC.molecular(state.clone, state.observation),
+          b = state.compare
+            ? BC.molecular(state.compare, state.observation)
+            : null;
+        const indices =
+          a && b
+            ? Array.from(a.sequence).flatMap((x, i) =>
+                x !== b.sequence[i] ? [i + 1] : [],
+              )
+            : BC.inherited(state.clone, state.observation).map(
+                (v) => v.residue,
+              );
+        if (indices.length)
+          select(indices.find((n) => n > selected) || indices[0], true);
+      };
+      $("spin").onchange = () =>
+        viewers.forEach((v) =>
+          v.plugin.canvas3d.setProps({
+            trackball: {
+              animate: $("spin").checked
+                ? { name: "spin", params: { speed: 0.3 } }
+                : { name: "off", params: {} },
+            },
+          }),
+        );
+      $("reset").onclick = () =>
+        viewers.forEach((v) => v.plugin.managers.camera.reset(undefined, 200));
+      $("download").onclick = () => {
+        if (BC.available(state.clone, state.observation))
+          BC.download(
+            "BC-DEMO-01-" + state.clone + "-T" + state.observation + ".pdb",
+            makePdb(state.clone, state.observation).pdbText,
+            "chemical/x-pdb",
+          );
+      };
+      BC.subscribe((s) => {
+        state = s;
+        render();
+      });
+      window.addEventListener("message", (e) => {
+        if (
+          e.source === parent &&
+          parent !== window &&
+          e.data?.type === "BC2_FOCUS_RESIDUE" &&
+          Number.isInteger(e.data.residue) &&
+          e.data.residue >= 1 &&
+          e.data.residue <= 145
+        ) {
+          selected = e.data.residue;
+          select(selected, true);
+        }
+      });
+    </script>
+  </body>
+</html>

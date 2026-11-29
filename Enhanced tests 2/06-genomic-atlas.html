@@ -1,46 +1,722 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BioScale · Clone genomic atlas</title><link rel="stylesheet" href="bc-demo.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/higlass@1.13.4/dist/hglib.css"><script type="importmap">
-{"imports":{"react":"https://esm.sh/react@18.3.1","react-dom":"https://esm.sh/react-dom@18.3.1?external=react","react-dom/client":"https://esm.sh/react-dom@18.3.1/client?external=react","pixi":"https://esm.sh/pixi.js@6.5.10","pixi.js":"https://esm.sh/pixi.js@6.5.10","higlass":"https://esm.sh/higlass@1.13.4?external=react,react-dom,pixi.js","gosling.js":"https://esm.sh/gosling.js@0.11.0?external=react,react-dom,pixi.js,higlass"}}
-</script></head><body><header><small>BC-DEMO-01 · ENHANCED TESTS 2</small><h1>Clone genomic atlas</h1><p>Compare supplied genomic records across the BC-00 lineage. Genomic position and chronological event order are separate navigation systems.</p></header><div id="context"></div>
-<div class="layout"><main><section class="card"><div class="bar"><h2>Clone-specific genomic tracks</h2><div class="actions"><label>Chromosome <select id="chromosome"><option>chr1</option><option>chr2</option></select></label><button id="whole">Genome overview</button><label>Gene <select id="gene"><option value="">Choose gene…</option><option>SYN-G1</option><option>SYN-G2</option><option>SYN-G3</option><option>SYN-G4</option></select></label></div></div><div class="bar"><div class="row"><input id="region" type="search" value="chr1:20000-28000" aria-label="Genomic interval"><button id="go">Go</button><button id="zoom-in">Zoom +</button><button id="zoom-out">Zoom −</button><button id="left">← Pan</button><button id="right">Pan →</button></div><span id="location" class="muted"></span></div><div id="navigation-error" class="error small" role="alert"></div><div id="tracks" style="min-height:400px;padding:8px"></div><div class="legend">Clone colours identify records. Signal scores are invented. Wheel zoom and drag pan update the linked sequence lens.</div></section><section class="card pad"><h2>Sequence comparison lens</h2><p id="sequence-label" class="muted"></p><div id="sequence" class="scroll"></div><button id="sequence-zoom">Zoom to these bases</button><p class="muted">Ninety generated bases around the current locus. Underlines identify the supplied variants. Alleles come from the selected clone's inherited annotations, not an inferred reference genome.</p></section><section class="card pad"><h2>Clone × variant matrix</h2><div id="matrix" class="scroll"></div><p class="muted">Filled = recorded inherited annotation; empty = not annotated; — = no clone record at this observation. Click a cell to select a clone and navigate to that variant's genomic position.</p></section></main><aside><section class="card pad"><h2>Chronological event timeline</h2><p class="muted">Ordered T0–T3 records, not chromosome order or inferred mutation dates.</p><div id="events"></div></section><section class="card pad"><h2>Variant / locus inspector</h2><div id="inspector" class="inspector"></div><button id="protein" style="margin-top:12px">Inspect linked protein residue</button><p id="protein-note" class="muted"></p></section><section class="card pad"><h2>Layers / exports</h2><label class="control"><input id="signals" type="checkbox" checked> Demo signal scores</label><button id="png">Download tracks PNG</button><button id="json" style="margin-top:8px">Download selected record JSON</button><p class="muted">BC-DEMO-01 · custom DEMO assembly: chr1 160,000 bp, chr2 120,000 bp. All coordinates, alleles, gene annotations and protein links are invented. UI coordinates are 1-based inclusive; track intervals are 0-based half-open.</p></section></aside></div><p id="status" role="status">Loading viewer…</p><footer>Fictional demonstration data—not patient data or biological predictions. Four ordered snapshots, not calibrated durations. No uncertainty displays.</footer><script src="bc-demo.js"></script><script type="module">
-import{embed}from'gosling.js';BC.bind();const $=id=>document.getElementById(id),assembly=[['chr1',160000],['chr2',120000]],sizes={chr1:160000,chr2:120000},offsets={chr1:0,chr2:160000},total=280000;
-const genes=[{id:'SYN-G1',chromosome:'chr1',start:22000,end:26000},{id:'SYN-G2',chromosome:'chr1',start:76000,end:82000},{id:'SYN-G3',chromosome:'chr2',start:32000,end:40000},{id:'SYN-G4',chromosome:'chr2',start:90000,end:98000}];
-const signalProfiles=[[22,30,24,38,45,28,20,33,42,38,26,30,20,25,32,28],[26,38,34,48,55,35,22,39,44,30,25,37,29,35,38,34],[18,24,30,32,36,28,38,44,32,25,33,45,36,34,27,21],[28,40,38,56,62,40,30,48,51,42,34,46,38,42,47,39]];
-let state=BC.state,location={chr:'chr1',start:20000,end:28000},api=null,busy=false,pending=false,selected=BC.variants[0],lens={chr:'chr1',start:23956,end:24045},width=0,drivingTrack=null;
-const observedRanges=new Map();
-function data(values){return{type:'json',values,chromosomeField:'chromosome',genomicFields:['start','end']};}
-function spec(){const ids=[state.clone,state.compare].filter((id,i,a)=>id&&a.indexOf(id)===i&&BC.available(id,state.observation)),x={field:'start',type:'genomic',axis:'top'},xe={field:'end',type:'genomic'},w=Math.max(170,Math.floor($('tracks').getBoundingClientRect().width)-34),tracks=[];
- tracks.push({id:'gene-records',title:'GENES · DEMO assembly · genomic position (bp)',data:data(genes),mark:'rect',x,xe,color:{value:'#64998e'},size:{value:12},height:70,tooltip:[{field:'id',type:'nominal'},{field:'start',type:'genomic'},{field:'end',type:'genomic'}]});
- ids.forEach(id=>{const c=BC.clone(id),values=BC.inherited(id,state.observation).map(v=>({...v,chromosome:v.chr,start:v.position-1,end:v.position}));tracks.push({id:'variants-'+id,title:id+' · inherited variant records',data:data(values),mark:'point',x,color:{value:c.color},size:{value:8},height:70,tooltip:[{field:'id',type:'nominal'},{field:'position',type:'quantitative'},{field:'ref',type:'nominal'},{field:'alt',type:'nominal'},{field:'residue',type:'quantitative',alt:'Linked SYN-P1 residue'}]});if($('signals').checked){const profile=signalProfiles[BC.clones.indexOf(c)],bins=assembly.flatMap(([chromosome,n])=>profile.map((value,i)=>({chromosome,start:Math.round(i*n/16),end:Math.round((i+1)*n/16),value})));tracks.push({id:'signal-'+id,title:id+' · authored signal scores (not sequencing depth)',data:data(bins),mark:'bar',x,xe,y:{field:'value',type:'quantitative',domain:[0,70],axis:'left'},color:{value:c.color},height:85});}});
- tracks.forEach(t=>{t.width=w;t.experimental={mouseEvents:true};});return{assembly,layout:'linear',linkingId:'BC-DEMO-GENOME',spacing:12,xDomain:location.chr?{chromosome:location.chr,interval:[location.start-1,location.end]}:{interval:[0,total]},tracks};}
-function referenceBase(chr,p){const v=BC.variants.find(v=>v.chr===chr&&v.position===p);return v?v.ref:'ACGT'[(Math.imul(p,2654435761)^(p>>>5))>>>0&3];}
-function base(id,t,chr,p){return BC.inherited(id,t).find(v=>v.chr===chr&&v.position===p)?.alt||referenceBase(chr,p);}
-function inspect(v){selected=v;$('inspector').innerHTML='<b>'+v.id+'</b><p>'+v.chr+':'+v.position.toLocaleString()+' · '+v.ref+' → '+v.alt+'<br>First record: '+v.clone+' / T'+v.observation+'<br>Supplied protein link: '+v.protein+' residue '+v.residue+'</p><p>Selected '+state.clone+': '+(BC.available(state.clone,state.observation)?BC.inherited(state.clone,state.observation).some(x=>x.id===v.id)?'annotation present':'annotation not present':'No record')+'</p>';$('protein-note').textContent='A supplied illustrative cross-reference, not an inferred protein consequence.';}
-function panels(){const t=state.observation,chr=location.chr||selected.chr,center=location.chr?Math.floor((location.start+location.end)/2):selected.position,start=Math.max(1,Math.min(sizes[chr]-89,center-44));lens={chr,start,end:start+89};$('location').textContent=location.chr?location.chr+':'+location.start.toLocaleString()+'–'+location.end.toLocaleString():'Whole DEMO genome';$('region').value=location.chr?location.chr+':'+location.start+'-'+location.end:'Whole genome';if(location.chr)$('chromosome').value=location.chr;
- $('sequence-label').textContent=chr+':'+start+'–'+(start+89)+(location.chr?' · centre of current viewport':' · example locus; choose a chromosome for linked navigation');const ids=[state.clone,state.compare].filter((id,i,a)=>id&&a.indexOf(id)===i);$('sequence').innerHTML='<table><tbody>'+ids.map(id=>'<tr><th style="color:'+BC.clone(id).color+'">'+id+'</th>'+(BC.available(id,t)?Array.from({length:90},(_,i)=>{const p=start+i,v=BC.variants.find(v=>v.chr===chr&&v.position===p);return'<td style="padding:2px"><button class="base '+(v?'changed':'')+'" data-base="'+p+'" title="'+chr+':'+p+'">'+base(id,t,chr,p)+'</button></td>';}).join(''):'<td>No record at T'+t+'</td>')+'</tr>').join('')+'</tbody></table>';document.querySelectorAll('[data-base]').forEach(b=>b.onclick=()=>{const v=BC.variants.find(v=>v.chr===chr&&v.position===+b.dataset.base);if(v)inspect(v);else $('inspector').textContent=chr+':'+b.dataset.base+' · generated nucleotide '+base(state.clone,t,chr,+b.dataset.base);});
- $('matrix').innerHTML='<table><thead><tr><th>Clone</th>'+BC.variants.map(v=>'<th>'+v.id+'</th>').join('')+'</tr></thead><tbody>'+BC.clones.map(c=>'<tr class="'+(c.id===state.clone?'selected':'')+'"><th style="color:'+c.color+'">'+c.id+'</th>'+BC.variants.map(v=>'<td><button data-matrix="'+c.id+':'+v.id+'" aria-label="'+c.id+' '+v.id+'">'+(!BC.available(c.id,t)?'—':BC.inherited(c.id,t).some(x=>x.id===v.id)?'●':'○')+'</button></td>').join('')+'</tr>').join('')+'</tbody></table>';document.querySelectorAll('[data-matrix]').forEach(b=>b.onclick=()=>{const[id,vid]=b.dataset.matrix.split(':'),v=BC.variants.find(v=>v.id===vid);BC.set({clone:id});inspect(v);navigate(v.chr,v.position-250,v.position+250);});
- $('events').innerHTML=BC.variants.filter(v=>v.observation<=t).sort((a,b)=>a.observation-b.observation).map(v=>'<div class="chip" style="--clone:'+BC.clone(v.clone).color+'"><b>T'+v.observation+' · '+v.clone+'</b><p class="small">'+v.id+' · '+v.chr+':'+v.position+'</p><button data-event="'+v.id+'">Inspect locus</button></div>').join('');document.querySelectorAll('[data-event]').forEach(b=>b.onclick=()=>{const v=BC.variants.find(v=>v.id===b.dataset.event);inspect(v);navigate(v.chr,v.position-250,v.position+250);});inspect(selected);}
-function syncTracks(except=null){if(!api)return;api.getTrackIds().forEach(id=>{if(id===except)return;if(location.chr)api.zoomTo(id,location.chr+':'+(location.start-1)+'-'+location.end,0,0);else api.zoomToExtent(id,0);});}
-function navigate(chr,start,end){location={chr,start:Math.max(1,Math.round(start)),end:Math.min(sizes[chr],Math.round(end))};drivingTrack=null;panels();syncTracks();}
-function windowChange(factor,shift=0){const chr=location.chr||'chr1',n=sizes[chr],old=location.chr?location.end-location.start+1:n,span=Math.min(n,Math.max(30,Math.round(old*factor))),center=location.chr?(location.start+location.end)/2+shift*old:n/2,start=Math.max(1,Math.min(n-span+1,Math.round(center-span/2)));navigate(chr,start,start+span-1);}
-async function render(){
- if(busy){pending=true;return;}busy=true;
- try{do{pending=false;drivingTrack=null;$('status').textContent='Rendering genomic records…';panels();if(api){api.unsubscribe('location');api.unsubscribe('click');}
- api=await embed($('tracks'),spec(),{padding:8});
- api.subscribe('location',(_,e)=>{
-  const r=e.genomicRange;if(!r||r.length!==2)return;
-  const a=Math.max(0,Math.min(total-1,offsets[r[0].chromosome]+Math.round(r[0].position))),b=Math.max(a+1,Math.min(total,offsets[r[1].chromosome]+Math.round(r[1].position))),chr=assembly.find(([c,n])=>a>=offsets[c]&&b<=offsets[c]+n)?.[0];if(!Number.isFinite(a+b))return;
-  const next=chr?{chr,start:a-offsets[chr]+1,end:b-offsets[chr]}:{chr:null,start:1,end:total};observedRanges.set(e.id,next);
-  // The interacted track drives native pan/zoom. Programmatic updates target every
-  // stacked track explicitly; the pinned Gosling API otherwise zooms one track only.
-  if(e.id!==drivingTrack||JSON.stringify(location)===JSON.stringify(next))return;
-  location=next;panels();syncTracks(e.id);
- });
- api.subscribe('click',(_,e)=>{const v=BC.variants.find(v=>v.id===e.data?.[0]?.id);if(v)inspect(v);});
- syncTracks();$('status').textContent='Ready · Gosling · '+state.clone+' / T'+state.observation+(BC.available(state.clone,state.observation)?'':' · selected clone has no record');
- }while(pending);}catch(e){$('status').textContent='Error · '+e.message;console.error(e);}finally{busy=false;}
-}
-['wheel','pointerdown'].forEach(type=>$('tracks').addEventListener(type,e=>{const nodes=[...$('tracks').querySelectorAll('.center-track')],index=nodes.indexOf(e.target.closest('.center-track'));if(api&&index>=0)drivingTrack=api.getTrackIds()[index];},{capture:true,passive:true}));
-window.BCGenomicDiagnostics={get ranges(){return Object.fromEntries(observedRanges);},get trackIds(){return api?.getTrackIds()||[];},get viewport(){return {...location};}};
-$('go').onclick=()=>{const m=$('region').value.replaceAll(',','').match(/^(chr[12]):(\d+)-(\d+)$/);if(!m||+m[2]<1||+m[3]>sizes[m?.[1]]||+m[2]>=+m[3]){$('navigation-error').textContent='Use chr1:1-160000 or chr2:1-120000, with start smaller than end.';return;}$('navigation-error').textContent='';navigate(m[1],+m[2],+m[3]);};$('region').onkeydown=e=>{if(e.key==='Enter')$('go').click();};$('chromosome').onchange=e=>navigate(e.target.value,1,sizes[e.target.value]);$('gene').onchange=e=>{const g=genes.find(g=>g.id===e.target.value);if(g)navigate(g.chromosome,g.start-1000,g.end+1000);};$('whole').onclick=()=>{location={chr:null,start:1,end:total};drivingTrack=null;panels();syncTracks();};$('zoom-in').onclick=()=>windowChange(.4);$('zoom-out').onclick=()=>windowChange(2.5);$('left').onclick=()=>windowChange(1,-.4);$('right').onclick=()=>windowChange(1,.4);$('sequence-zoom').onclick=()=>navigate(lens.chr,lens.start,lens.end);$('signals').onchange=render;$('png').onclick=()=>api?.exportPng();$('json').onclick=()=>BC.download('BC-DEMO-01-genomic-record.json',{source:'Invented DEMO assembly and annotations',selection:state,viewport:location,variants:BC.inherited(state.clone,state.observation),sequenceLens:{...lens,bases:BC.available(state.clone,state.observation)?Array.from({length:90},(_,i)=>base(state.clone,state.observation,lens.chr,lens.start+i)).join(''):null}});$('protein').onclick=()=>{if(parent!==window)parent.postMessage({type:'BC2_OPEN',dataset:BC.dataset,module:'molecule',residue:selected.residue},'*');else $('protein-note').innerHTML='Open <a href="03-molecular-explorer.html?clone='+state.clone+'&observation='+state.observation+'&residue='+selected.residue+'">the molecular explorer at this clone and residue</a>.';};let timer;new ResizeObserver(entries=>{const w=Math.round(entries[0].contentRect.width);if(Math.abs(w-width)<5)return;width=w;clearTimeout(timer);timer=setTimeout(()=>{if(api)render();},200);}).observe($('tracks'));BC.subscribe(s=>{state=s;render();});
-</script></body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>BioScale · Clone genomic atlas</title>
+    <link rel="stylesheet" href="bc-demo.css" />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/higlass@1.13.4/dist/hglib.css"
+    />
+    <script type="importmap">
+      {
+        "imports": {
+          "react": "https://esm.sh/react@18.3.1",
+          "react-dom": "https://esm.sh/react-dom@18.3.1?external=react",
+          "react-dom/client": "https://esm.sh/react-dom@18.3.1/client?external=react",
+          "pixi": "https://esm.sh/pixi.js@6.5.10",
+          "pixi.js": "https://esm.sh/pixi.js@6.5.10",
+          "higlass": "https://esm.sh/higlass@1.13.4?external=react,react-dom,pixi.js",
+          "gosling.js": "https://esm.sh/gosling.js@0.11.0?external=react,react-dom,pixi.js,higlass"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <small>BC-DEMO-01 · ENHANCED TESTS 2</small>
+      <h1>Clone genomic atlas</h1>
+      <p>
+        Compare supplied genomic records across the BC-00 lineage. Genomic
+        position and chronological event order are separate navigation systems.
+      </p>
+    </header>
+    <div id="context"></div>
+    <div class="layout">
+      <main>
+        <section class="card">
+          <div class="bar">
+            <h2>Clone-specific genomic tracks</h2>
+            <div class="actions">
+              <label
+                >Chromosome
+                <select id="chromosome">
+                  <option>chr1</option>
+                  <option>chr2</option>
+                </select></label
+              ><button id="whole">Genome overview</button
+              ><label
+                >Gene
+                <select id="gene">
+                  <option value="">Choose gene…</option>
+                  <option>SYN-G1</option>
+                  <option>SYN-G2</option>
+                  <option>SYN-G3</option>
+                  <option>SYN-G4</option>
+                </select></label
+              >
+            </div>
+          </div>
+          <div class="bar">
+            <div class="row">
+              <input
+                id="region"
+                type="search"
+                value="chr1:20000-28000"
+                aria-label="Genomic interval"
+              /><button id="go">Go</button><button id="zoom-in">Zoom +</button
+              ><button id="zoom-out">Zoom −</button
+              ><button id="left">← Pan</button><button id="right">Pan →</button>
+            </div>
+            <span id="location" class="muted"></span>
+          </div>
+          <div id="navigation-error" class="error small" role="alert"></div>
+          <div id="tracks" style="min-height: 400px; padding: 8px"></div>
+          <div class="legend">
+            Clone colours identify records. Signal scores are invented. Wheel
+            zoom and drag pan update the linked sequence lens.
+          </div>
+        </section>
+        <section class="card pad">
+          <h2>Sequence comparison lens</h2>
+          <p id="sequence-label" class="muted"></p>
+          <div id="sequence" class="scroll"></div>
+          <button id="sequence-zoom">Zoom to these bases</button>
+          <p class="muted">
+            Ninety generated bases around the current locus. Underlines identify
+            the supplied variants. Alleles come from the selected clone's
+            inherited annotations, not an inferred reference genome.
+          </p>
+        </section>
+        <section class="card pad">
+          <h2>Clone × variant matrix</h2>
+          <div id="matrix" class="scroll"></div>
+          <p class="muted">
+            Filled = recorded inherited annotation; empty = not annotated; — =
+            no clone record at this observation. Click a cell to select a clone
+            and navigate to that variant's genomic position.
+          </p>
+        </section>
+      </main>
+      <aside>
+        <section class="card pad">
+          <h2>Chronological event timeline</h2>
+          <p class="muted">
+            Ordered T0–T3 records, not chromosome order or inferred mutation
+            dates.
+          </p>
+          <div id="events"></div>
+        </section>
+        <section class="card pad">
+          <h2>Variant / locus inspector</h2>
+          <div id="inspector" class="inspector"></div>
+          <button id="protein" style="margin-top: 12px">
+            Inspect linked protein residue
+          </button>
+          <p id="protein-note" class="muted"></p>
+        </section>
+        <section class="card pad">
+          <h2>Layers / exports</h2>
+          <label class="control"
+            ><input id="signals" type="checkbox" checked /> Demo signal
+            scores</label
+          ><button id="png">Download tracks PNG</button
+          ><button id="json" style="margin-top: 8px">
+            Download selected record JSON
+          </button>
+          <p class="muted">
+            BC-DEMO-01 · custom DEMO assembly: chr1 160,000 bp, chr2 120,000 bp.
+            All coordinates, alleles, gene annotations and protein links are
+            invented. UI coordinates are 1-based inclusive; track intervals are
+            0-based half-open.
+          </p>
+        </section>
+      </aside>
+    </div>
+    <p id="status" role="status">Loading viewer…</p>
+    <footer>
+      Fictional demonstration data—not patient data or biological predictions.
+      Four ordered snapshots, not calibrated durations. No uncertainty displays.
+    </footer>
+    <script src="bc-demo.js"></script>
+    <script type="module">
+      import { embed } from "gosling.js";
+      BC.bind();
+      const $ = (id) => document.getElementById(id),
+        assembly = [
+          ["chr1", 160000],
+          ["chr2", 120000],
+        ],
+        sizes = { chr1: 160000, chr2: 120000 },
+        offsets = { chr1: 0, chr2: 160000 },
+        total = 280000;
+      const genes = [
+        { id: "SYN-G1", chromosome: "chr1", start: 22000, end: 26000 },
+        { id: "SYN-G2", chromosome: "chr1", start: 76000, end: 82000 },
+        { id: "SYN-G3", chromosome: "chr2", start: 32000, end: 40000 },
+        { id: "SYN-G4", chromosome: "chr2", start: 90000, end: 98000 },
+      ];
+      const signalProfiles = [
+        [22, 30, 24, 38, 45, 28, 20, 33, 42, 38, 26, 30, 20, 25, 32, 28],
+        [26, 38, 34, 48, 55, 35, 22, 39, 44, 30, 25, 37, 29, 35, 38, 34],
+        [18, 24, 30, 32, 36, 28, 38, 44, 32, 25, 33, 45, 36, 34, 27, 21],
+        [28, 40, 38, 56, 62, 40, 30, 48, 51, 42, 34, 46, 38, 42, 47, 39],
+      ];
+      let state = BC.state,
+        location = { chr: "chr1", start: 20000, end: 28000 },
+        api = null,
+        busy = false,
+        pending = false,
+        selected = BC.variants[0],
+        lens = { chr: "chr1", start: 23956, end: 24045 },
+        width = 0,
+        drivingTrack = null;
+      const observedRanges = new Map();
+      function data(values) {
+        return {
+          type: "json",
+          values,
+          chromosomeField: "chromosome",
+          genomicFields: ["start", "end"],
+        };
+      }
+      function spec() {
+        const ids = [state.clone, state.compare].filter(
+            (id, i, a) =>
+              id && a.indexOf(id) === i && BC.available(id, state.observation),
+          ),
+          x = { field: "start", type: "genomic", axis: "top" },
+          xe = { field: "end", type: "genomic" },
+          w = Math.max(
+            170,
+            Math.floor($("tracks").getBoundingClientRect().width) - 34,
+          ),
+          tracks = [];
+        tracks.push({
+          id: "gene-records",
+          title: "GENES · DEMO assembly · genomic position (bp)",
+          data: data(genes),
+          mark: "rect",
+          x,
+          xe,
+          color: { value: "#64998e" },
+          size: { value: 12 },
+          height: 70,
+          tooltip: [
+            { field: "id", type: "nominal" },
+            { field: "start", type: "genomic" },
+            { field: "end", type: "genomic" },
+          ],
+        });
+        ids.forEach((id) => {
+          const c = BC.clone(id),
+            values = BC.inherited(id, state.observation).map((v) => ({
+              ...v,
+              chromosome: v.chr,
+              start: v.position - 1,
+              end: v.position,
+            }));
+          tracks.push({
+            id: "variants-" + id,
+            title: id + " · inherited variant records",
+            data: data(values),
+            mark: "point",
+            x,
+            color: { value: c.color },
+            size: { value: 8 },
+            height: 70,
+            tooltip: [
+              { field: "id", type: "nominal" },
+              { field: "position", type: "quantitative" },
+              { field: "ref", type: "nominal" },
+              { field: "alt", type: "nominal" },
+              {
+                field: "residue",
+                type: "quantitative",
+                alt: "Linked SYN-P1 residue",
+              },
+            ],
+          });
+          if ($("signals").checked) {
+            const profile = signalProfiles[BC.clones.indexOf(c)],
+              bins = assembly.flatMap(([chromosome, n]) =>
+                profile.map((value, i) => ({
+                  chromosome,
+                  start: Math.round((i * n) / 16),
+                  end: Math.round(((i + 1) * n) / 16),
+                  value,
+                })),
+              );
+            tracks.push({
+              id: "signal-" + id,
+              title: id + " · authored signal scores (not sequencing depth)",
+              data: data(bins),
+              mark: "bar",
+              x,
+              xe,
+              y: {
+                field: "value",
+                type: "quantitative",
+                domain: [0, 70],
+                axis: "left",
+              },
+              color: { value: c.color },
+              height: 85,
+            });
+          }
+        });
+        tracks.forEach((t) => {
+          t.width = w;
+          t.experimental = { mouseEvents: true };
+        });
+        return {
+          assembly,
+          layout: "linear",
+          linkingId: "BC-DEMO-GENOME",
+          spacing: 12,
+          xDomain: location.chr
+            ? {
+                chromosome: location.chr,
+                interval: [location.start - 1, location.end],
+              }
+            : { interval: [0, total] },
+          tracks,
+        };
+      }
+      function referenceBase(chr, p) {
+        const v = BC.variants.find((v) => v.chr === chr && v.position === p);
+        return v
+          ? v.ref
+          : "ACGT"[((Math.imul(p, 2654435761) ^ (p >>> 5)) >>> 0) & 3];
+      }
+      function base(id, t, chr, p) {
+        return (
+          BC.inherited(id, t).find((v) => v.chr === chr && v.position === p)
+            ?.alt || referenceBase(chr, p)
+        );
+      }
+      function inspect(v) {
+        selected = v;
+        $("inspector").innerHTML =
+          "<b>" +
+          v.id +
+          "</b><p>" +
+          v.chr +
+          ":" +
+          v.position.toLocaleString() +
+          " · " +
+          v.ref +
+          " → " +
+          v.alt +
+          "<br>First record: " +
+          v.clone +
+          " / T" +
+          v.observation +
+          "<br>Supplied protein link: " +
+          v.protein +
+          " residue " +
+          v.residue +
+          "</p><p>Selected " +
+          state.clone +
+          ": " +
+          (BC.available(state.clone, state.observation)
+            ? BC.inherited(state.clone, state.observation).some(
+                (x) => x.id === v.id,
+              )
+              ? "annotation present"
+              : "annotation not present"
+            : "No record") +
+          "</p>";
+        $("protein-note").textContent =
+          "A supplied illustrative cross-reference, not an inferred protein consequence.";
+      }
+      function panels() {
+        const t = state.observation,
+          chr = location.chr || selected.chr,
+          center = location.chr
+            ? Math.floor((location.start + location.end) / 2)
+            : selected.position,
+          start = Math.max(1, Math.min(sizes[chr] - 89, center - 44));
+        lens = { chr, start, end: start + 89 };
+        $("location").textContent = location.chr
+          ? location.chr +
+            ":" +
+            location.start.toLocaleString() +
+            "–" +
+            location.end.toLocaleString()
+          : "Whole DEMO genome";
+        $("region").value = location.chr
+          ? location.chr + ":" + location.start + "-" + location.end
+          : "Whole genome";
+        if (location.chr) $("chromosome").value = location.chr;
+        $("sequence-label").textContent =
+          chr +
+          ":" +
+          start +
+          "–" +
+          (start + 89) +
+          (location.chr
+            ? " · centre of current viewport"
+            : " · example locus; choose a chromosome for linked navigation");
+        const ids = [state.clone, state.compare].filter(
+          (id, i, a) => id && a.indexOf(id) === i,
+        );
+        $("sequence").innerHTML =
+          "<table><tbody>" +
+          ids
+            .map(
+              (id) =>
+                '<tr><th style="color:' +
+                BC.clone(id).color +
+                '">' +
+                id +
+                "</th>" +
+                (BC.available(id, t)
+                  ? Array.from({ length: 90 }, (_, i) => {
+                      const p = start + i,
+                        v = BC.variants.find(
+                          (v) => v.chr === chr && v.position === p,
+                        );
+                      return (
+                        '<td style="padding:2px"><button class="base ' +
+                        (v ? "changed" : "") +
+                        '" data-base="' +
+                        p +
+                        '" title="' +
+                        chr +
+                        ":" +
+                        p +
+                        '">' +
+                        base(id, t, chr, p) +
+                        "</button></td>"
+                      );
+                    }).join("")
+                  : "<td>No record at T" + t + "</td>") +
+                "</tr>",
+            )
+            .join("") +
+          "</tbody></table>";
+        document.querySelectorAll("[data-base]").forEach(
+          (b) =>
+            (b.onclick = () => {
+              const v = BC.variants.find(
+                (v) => v.chr === chr && v.position === +b.dataset.base,
+              );
+              if (v) inspect(v);
+              else
+                $("inspector").textContent =
+                  chr +
+                  ":" +
+                  b.dataset.base +
+                  " · generated nucleotide " +
+                  base(state.clone, t, chr, +b.dataset.base);
+            }),
+        );
+        $("matrix").innerHTML =
+          "<table><thead><tr><th>Clone</th>" +
+          BC.variants.map((v) => "<th>" + v.id + "</th>").join("") +
+          "</tr></thead><tbody>" +
+          BC.clones
+            .map(
+              (c) =>
+                '<tr class="' +
+                (c.id === state.clone ? "selected" : "") +
+                '"><th style="color:' +
+                c.color +
+                '">' +
+                c.id +
+                "</th>" +
+                BC.variants
+                  .map(
+                    (v) =>
+                      '<td><button data-matrix="' +
+                      c.id +
+                      ":" +
+                      v.id +
+                      '" aria-label="' +
+                      c.id +
+                      " " +
+                      v.id +
+                      '">' +
+                      (!BC.available(c.id, t)
+                        ? "—"
+                        : BC.inherited(c.id, t).some((x) => x.id === v.id)
+                          ? "●"
+                          : "○") +
+                      "</button></td>",
+                  )
+                  .join("") +
+                "</tr>",
+            )
+            .join("") +
+          "</tbody></table>";
+        document.querySelectorAll("[data-matrix]").forEach(
+          (b) =>
+            (b.onclick = () => {
+              const [id, vid] = b.dataset.matrix.split(":"),
+                v = BC.variants.find((v) => v.id === vid);
+              BC.set({ clone: id });
+              inspect(v);
+              navigate(v.chr, v.position - 250, v.position + 250);
+            }),
+        );
+        $("events").innerHTML = BC.variants
+          .filter((v) => v.observation <= t)
+          .sort((a, b) => a.observation - b.observation)
+          .map(
+            (v) =>
+              '<div class="chip" style="--clone:' +
+              BC.clone(v.clone).color +
+              '"><b>T' +
+              v.observation +
+              " · " +
+              v.clone +
+              '</b><p class="small">' +
+              v.id +
+              " · " +
+              v.chr +
+              ":" +
+              v.position +
+              '</p><button data-event="' +
+              v.id +
+              '">Inspect locus</button></div>',
+          )
+          .join("");
+        document.querySelectorAll("[data-event]").forEach(
+          (b) =>
+            (b.onclick = () => {
+              const v = BC.variants.find((v) => v.id === b.dataset.event);
+              inspect(v);
+              navigate(v.chr, v.position - 250, v.position + 250);
+            }),
+        );
+        inspect(selected);
+      }
+      function syncTracks(except = null) {
+        if (!api) return;
+        api.getTrackIds().forEach((id) => {
+          if (id === except) return;
+          if (location.chr)
+            api.zoomTo(
+              id,
+              location.chr + ":" + (location.start - 1) + "-" + location.end,
+              0,
+              0,
+            );
+          else api.zoomToExtent(id, 0);
+        });
+      }
+      function navigate(chr, start, end) {
+        location = {
+          chr,
+          start: Math.max(1, Math.round(start)),
+          end: Math.min(sizes[chr], Math.round(end)),
+        };
+        drivingTrack = null;
+        panels();
+        syncTracks();
+      }
+      function windowChange(factor, shift = 0) {
+        const chr = location.chr || "chr1",
+          n = sizes[chr],
+          old = location.chr ? location.end - location.start + 1 : n,
+          span = Math.min(n, Math.max(30, Math.round(old * factor))),
+          center = location.chr
+            ? (location.start + location.end) / 2 + shift * old
+            : n / 2,
+          start = Math.max(
+            1,
+            Math.min(n - span + 1, Math.round(center - span / 2)),
+          );
+        navigate(chr, start, start + span - 1);
+      }
+      async function render() {
+        if (busy) {
+          pending = true;
+          return;
+        }
+        busy = true;
+        try {
+          do {
+            pending = false;
+            drivingTrack = null;
+            $("status").textContent = "Rendering genomic records…";
+            panels();
+            if (api) {
+              api.unsubscribe("location");
+              api.unsubscribe("click");
+            }
+            api = await embed($("tracks"), spec(), { padding: 8 });
+            api.subscribe("location", (_, e) => {
+              const r = e.genomicRange;
+              if (!r || r.length !== 2) return;
+              const a = Math.max(
+                  0,
+                  Math.min(
+                    total - 1,
+                    offsets[r[0].chromosome] + Math.round(r[0].position),
+                  ),
+                ),
+                b = Math.max(
+                  a + 1,
+                  Math.min(
+                    total,
+                    offsets[r[1].chromosome] + Math.round(r[1].position),
+                  ),
+                ),
+                chr = assembly.find(
+                  ([c, n]) => a >= offsets[c] && b <= offsets[c] + n,
+                )?.[0];
+              if (!Number.isFinite(a + b)) return;
+              const next = chr
+                ? { chr, start: a - offsets[chr] + 1, end: b - offsets[chr] }
+                : { chr: null, start: 1, end: total };
+              observedRanges.set(e.id, next);
+              // The interacted track drives native pan/zoom. Programmatic updates target every
+              // stacked track explicitly; the pinned Gosling API otherwise zooms one track only.
+              if (
+                e.id !== drivingTrack ||
+                JSON.stringify(location) === JSON.stringify(next)
+              )
+                return;
+              location = next;
+              panels();
+              syncTracks(e.id);
+            });
+            api.subscribe("click", (_, e) => {
+              const v = BC.variants.find((v) => v.id === e.data?.[0]?.id);
+              if (v) inspect(v);
+            });
+            syncTracks();
+            $("status").textContent =
+              "Ready · Gosling · " +
+              state.clone +
+              " / T" +
+              state.observation +
+              (BC.available(state.clone, state.observation)
+                ? ""
+                : " · selected clone has no record");
+          } while (pending);
+        } catch (e) {
+          $("status").textContent = "Error · " + e.message;
+          console.error(e);
+        } finally {
+          busy = false;
+        }
+      }
+      ["wheel", "pointerdown"].forEach((type) =>
+        $("tracks").addEventListener(
+          type,
+          (e) => {
+            const nodes = [...$("tracks").querySelectorAll(".center-track")],
+              index = nodes.indexOf(e.target.closest(".center-track"));
+            if (api && index >= 0) drivingTrack = api.getTrackIds()[index];
+          },
+          { capture: true, passive: true },
+        ),
+      );
+      window.BCGenomicDiagnostics = {
+        get ranges() {
+          return Object.fromEntries(observedRanges);
+        },
+        get trackIds() {
+          return api?.getTrackIds() || [];
+        },
+        get viewport() {
+          return { ...location };
+        },
+      };
+      $("go").onclick = () => {
+        const m = $("region")
+          .value.replaceAll(",", "")
+          .match(/^(chr[12]):(\d+)-(\d+)$/);
+        if (!m || +m[2] < 1 || +m[3] > sizes[m?.[1]] || +m[2] >= +m[3]) {
+          $("navigation-error").textContent =
+            "Use chr1:1-160000 or chr2:1-120000, with start smaller than end.";
+          return;
+        }
+        $("navigation-error").textContent = "";
+        navigate(m[1], +m[2], +m[3]);
+      };
+      $("region").onkeydown = (e) => {
+        if (e.key === "Enter") $("go").click();
+      };
+      $("chromosome").onchange = (e) =>
+        navigate(e.target.value, 1, sizes[e.target.value]);
+      $("gene").onchange = (e) => {
+        const g = genes.find((g) => g.id === e.target.value);
+        if (g) navigate(g.chromosome, g.start - 1000, g.end + 1000);
+      };
+      $("whole").onclick = () => {
+        location = { chr: null, start: 1, end: total };
+        drivingTrack = null;
+        panels();
+        syncTracks();
+      };
+      $("zoom-in").onclick = () => windowChange(0.4);
+      $("zoom-out").onclick = () => windowChange(2.5);
+      $("left").onclick = () => windowChange(1, -0.4);
+      $("right").onclick = () => windowChange(1, 0.4);
+      $("sequence-zoom").onclick = () =>
+        navigate(lens.chr, lens.start, lens.end);
+      $("signals").onchange = render;
+      $("png").onclick = () => api?.exportPng();
+      $("json").onclick = () =>
+        BC.download("BC-DEMO-01-genomic-record.json", {
+          source: "Invented DEMO assembly and annotations",
+          selection: state,
+          viewport: location,
+          variants: BC.inherited(state.clone, state.observation),
+          sequenceLens: {
+            ...lens,
+            bases: BC.available(state.clone, state.observation)
+              ? Array.from({ length: 90 }, (_, i) =>
+                  base(
+                    state.clone,
+                    state.observation,
+                    lens.chr,
+                    lens.start + i,
+                  ),
+                ).join("")
+              : null,
+          },
+        });
+      $("protein").onclick = () => {
+        if (parent !== window)
+          parent.postMessage(
+            {
+              type: "BC2_OPEN",
+              dataset: BC.dataset,
+              module: "molecule",
+              residue: selected.residue,
+            },
+            "*",
+          );
+        else
+          $("protein-note").innerHTML =
+            'Open <a href="03-molecular-explorer.html?clone=' +
+            state.clone +
+            "&observation=" +
+            state.observation +
+            "&residue=" +
+            selected.residue +
+            '">the molecular explorer at this clone and residue</a>.';
+      };
+      let timer;
+      new ResizeObserver((entries) => {
+        const w = Math.round(entries[0].contentRect.width);
+        if (Math.abs(w - width) < 5) return;
+        width = w;
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          if (api) render();
+        }, 200);
+      }).observe($("tracks"));
+      BC.subscribe((s) => {
+        state = s;
+        render();
+      });
+    </script>
+  </body>
+</html>

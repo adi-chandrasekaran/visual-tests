@@ -1,25 +1,549 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BioScale · Environmental record explorer</title><link rel="stylesheet" href="bc-demo.css"><script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script><script type="importmap">{"imports":{"react":"https://esm.sh/react@18.3.1","react-dom/client":"https://esm.sh/react-dom@18.3.1/client?external=react"}}</script></head><body><header><small>BC-DEMO-01 · ENHANCED TESTS 2</small><h1>Environmental record explorer</h1><p>Move continuous illustration controls, compare against a saved reference and revisit configurations. Outputs blend fixed authored endpoint records—not predicted biological responses.</p></header><div id="context"></div>
-<div class="layout"><main><div class="notice" style="margin-bottom:16px">Sliders use arbitrary 0–100 illustration settings. Displayed intermediate values are UI interpolation between five fixed record sets. They are not oxygen concentrations, drug doses, pH measurements or treatment predictions.</div><div id="clone-cards" class="grid3"></div><div id="plots"></div></main><aside><section class="card pad"><h2>Continuous input demonstrations</h2><div id="inputs"></div><div class="row"><button id="pin">Set current as reference</button><button id="reset">Reset inputs</button></div><p class="muted">Zero selects the reference records. A single slider at 100 selects its named endpoint table. Mixed settings blend the authored endpoint tables.</p></section><section class="card pad"><h2>Population records included</h2><div id="filters"></div><p class="muted">Excluded clones disappear from charts. Shares retain the full-population denominator; filtering does not redistribute populations.</p></section><section class="card pad"><h2>Scenario history</h2><label class="control">Configuration name <input id="scenario-name" type="search" placeholder="e.g. Illustration A"></label><button id="save">Save configuration</button><div id="history"></div><div class="row"><button id="export">Export history JSON</button><label>Import <input id="import" type="file" accept="application/json,.json" style="max-width:190px"></label></div><p id="history-note" class="muted"></p></section><section class="card pad"><h2>Reference / provenance</h2><p id="reference" class="muted"></p><button id="download">Download displayed records JSON</button><p class="muted">BC-DEMO-01 v1. Scenario endpoints are separate authored illustrations, not causal relationships between environment, variants, cell structures or proteins.</p></section></aside></div><p id="status" role="status">Loading viewer…</p><footer>Fictional demonstration data—not patient data or biological predictions. Four ordered snapshots, not calibrated durations. No uncertainty displays.</footer><script src="bc-demo.js"></script><script type="module">
-import React,{useEffect,useRef} from 'react';import{createRoot}from'react-dom/client';
-BC.bind();const h=React.createElement,$=id=>document.getElementById(id),keys=['oxygen','nutrients','exposure','acidity'],names=['Oxygen illustration','Nutrient illustration','Exposure illustration','Acidity illustration'];let state=BC.state,settings=[0,0,0,0],reference=[0,0,0,0],included=new Set(BC.clones.map(c=>c.id)),history=[];
-try{const saved=JSON.parse(localStorage.getItem('BC-DEMO-01-scenarios')||'[]');if(Array.isArray(saved))history=saved.filter(valid).slice(0,50);}catch(e){$('history-note').textContent='Browser storage unavailable. History remains in this session; export JSON to keep it.';}
-function valid(record){return record&&typeof record.name==='string'&&record.name.length<=100&&[record.settings,record.reference].every(a=>Array.isArray(a)&&a.length===4&&a.every(x=>Number.isFinite(x)&&x>=0&&x<=100))&&BC.clone(record.state?.clone)&&Number.isInteger(record.state?.observation)&&record.state.observation>=0&&record.state.observation<=3&&(!record.state.compare||BC.clone(record.state.compare));}
-function persist(){try{localStorage.setItem('BC-DEMO-01-scenarios',JSON.stringify(history));$('history-note').textContent='Configurations saved in this preview browser. Export JSON for a portable copy.';}catch(e){$('history-note').textContent='History is in memory only. Export JSON to keep a copy.';}}
-function weights(s){const v=s.map(x=>x/100),sum=v.reduce((a,b)=>a+b,0),m=Math.max(...v);return[1-m,...v.map(x=>sum?m*x/sum:0)];}
-function record(s,t){const w=weights(s),counts=BC.clones.map((_,i)=>BC.scenarios.reduce((sum,r,j)=>sum+w[j]*r.counts[t][i],0)),total=counts.reduce((a,b)=>a+b,0);return{counts,shares:counts.map(x=>100*x/total),traits:BC.clones.map((c,i)=>BC.available(c.id,t)?[0,1,2].map(k=>BC.scenarios.reduce((sum,r,j)=>sum+w[j]*r.traits[i][k],0)):null)};}
-$('inputs').innerHTML=keys.map((key,i)=>'<label class="control">'+names[i]+' <output id="'+key+'-value">0</output><input id="'+key+'" type="range" min="0" max="100" value="0" step="1"></label>').join('');keys.forEach((key,i)=>$(key).oninput=e=>{settings[i]=+e.target.value;render();});$('filters').innerHTML=BC.clones.map(c=>'<label class="control"><input data-filter="'+c.id+'" type="checkbox" checked> <i class="dot" style="background:'+c.color+'"></i>'+c.id+'</label>').join('');document.querySelectorAll('[data-filter]').forEach(b=>b.onchange=()=>{b.checked?included.add(b.dataset.filter):included.delete(b.dataset.filter);render();});
-function Plot({id,title,data,layout}){const ref=useRef();useEffect(()=>{let active=true;Plotly.react(ref.current,data,{paper_bgcolor:'white',plot_bgcolor:'white',font:{family:'system-ui',size:11,color:'#617d85'},margin:{l:50,r:25,t:20,b:45},...layout},{responsive:true,displaylogo:false}).then(()=>{if(active)ref.current.dataset.ready='true';}).catch(e=>{$('status').textContent='Error · '+e.message;console.error(e);});return()=>{active=false;};},[data,layout]);useEffect(()=>{const node=ref.current,ro=new ResizeObserver(()=>{if(node._fullLayout)Plotly.Plots.resize(node);});ro.observe(node);return()=>{ro.disconnect();Plotly.purge(node);};},[]);return h('section',{className:'card'},h('div',{className:'bar'},h('h2',null,title)),h('div',{className:'chart',ref,id,style:{height:id==='traits'?270:310}}));}
-const root=createRoot($('plots'));
-function drawHistory(){$('history').innerHTML=history.map((r,i)=>'<div class="chip" style="--clone:#168a78"><b>'+BC.escape(r.name)+'</b><p class="small">'+BC.escape(r.state.clone)+' · T'+r.state.observation+'</p><button data-restore="'+i+'">Restore</button> <button data-delete="'+i+'">Remove</button></div>').join('');document.querySelectorAll('[data-restore]').forEach(b=>b.onclick=()=>{const r=history[+b.dataset.restore];settings=[...r.settings];reference=[...r.reference];BC.set(r.state);render();});document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>{history.splice(+b.dataset.delete,1);persist();drawHistory();});}
-function render(){keys.forEach((key,i)=>{$(key).value=settings[i];$(key+'-value').textContent=settings[i];});const cur=record(settings,state.observation),ref=record(reference,state.observation),ids=BC.clones.filter(c=>included.has(c.id)),x=BC.observations;
- $('clone-cards').innerHTML=ids.map(c=>{const i=BC.clones.indexOf(c);return '<button data-pick="'+c.id+'" class="card pad" style="border-top:4px solid '+c.color+';text-align:left"><b>'+c.id+'</b><p>'+(BC.available(c.id,state.observation)?cur.shares[i].toFixed(1)+'% · '+(cur.shares[i]-ref.shares[i]).toFixed(1)+' pp vs reference':'No record at T'+state.observation)+'</p></button>';}).join('');document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>BC.set({clone:b.dataset.pick}));
- const traces=ids.flatMap(c=>{const i=BC.clones.indexOf(c);return[{x,y:x.map((_,t)=>record(settings,t).shares[i]),name:c.id,line:{color:c.color,width:state.clone===c.id?4:2},mode:'lines+markers',type:'scatter'},{x,y:x.map((_,t)=>record(reference,t).shares[i]),name:c.id+' reference',line:{color:c.color,dash:'dot',width:1},opacity:.55,mode:'lines',type:'scatter'}];});
- const bars=[{x:ids.map(c=>c.id),y:ids.map(c=>ref.shares[BC.clones.indexOf(c)]),name:'Reference',type:'bar',marker:{color:'#cfdcdf'}},{x:ids.map(c=>c.id),y:ids.map(c=>cur.shares[BC.clones.indexOf(c)]),name:'Current',type:'bar',marker:{color:ids.map(c=>c.color)}}];
- const composition=ids.map(c=>{const i=BC.clones.indexOf(c);return{x,y:x.map((_,t)=>record(settings,t).shares[i]),name:c.id,type:'scatter',stackgroup:'population',fillcolor:c.color,line:{color:c.color}};});
- const heat=[{type:'heatmap',x:['Feature A','Feature B','Feature C'],y:ids.map(c=>c.id),z:ids.map(c=>{const i=BC.clones.indexOf(c);return cur.traits[i]?cur.traits[i].map((v,k)=>v-ref.traits[i][k]):[null,null,null];}),zmid:0,colorscale:[[0,'#6477a5'],[.5,'#f7fafa'],[1,'#cb7a8e']],colorbar:{title:'Δ demo score',thickness:10}}];
- root.render(h(React.Fragment,null,h(Plot,{id:'trajectory',title:'Current / reference population records',data:traces,layout:{yaxis:{title:'Share of full population (%)'},shapes:[{type:'line',xref:'x',yref:'paper',x0:'T'+state.observation,x1:'T'+state.observation,y0:0,y1:1,line:{dash:'dot',color:'#244b53'}}]}}),h('div',{className:'grid2'},h(Plot,{id:'comparison',title:'Snapshot comparison · T'+state.observation,data:bars,layout:{barmode:'group',yaxis:{range:[0,100],ticksuffix:'%'}}}),h(Plot,{id:'composition',title:'Included population composition',data:composition,layout:{yaxis:{range:[0,100],ticksuffix:'%'}}})),h(Plot,{id:'traits',title:'Illustrative feature differences · current minus reference',data:heat,layout:{}})));
- $('reference').textContent='Reference settings: '+reference.join(' / ')+'. Endpoint weights: '+weights(settings).map(w=>w.toFixed(2)).join(' / ')+'.';$('status').textContent='Ready · React + Plotly · fixed record interpolation · '+ids.length+' included clones';drawHistory();
-}
-$('pin').onclick=()=>{reference=[...settings];render();};$('reset').onclick=()=>{settings=[0,0,0,0];reference=[0,0,0,0];render();};$('save').onclick=()=>{history.unshift({name:$('scenario-name').value.slice(0,100)||'Configuration '+(history.length+1),settings:[...settings],reference:[...reference],state:BC.state});history=history.slice(0,50);persist();drawHistory();};$('export').onclick=()=>BC.download('BC-DEMO-01-scenario-history.json',{dataset:BC.dataset,source:'Invented UI configurations',history});$('import').onchange=async e=>{try{const f=e.target.files[0];if(!f)return;if(f.size>1000000)throw Error('File is too large');const value=JSON.parse(await f.text());if(value.dataset!==BC.dataset||!Array.isArray(value.history)||value.history.length>50||!value.history.every(valid))throw Error('Use an exported BC-DEMO-01 history file with at most 50 configurations');history=value.history;persist();drawHistory();}catch(error){$('history-note').textContent='Import rejected: '+error.message;}};$('download').onclick=()=>BC.download('BC-DEMO-01-displayed-environment.json',{source:'Invented endpoint records; UI interpolation only',state:BC.state,settings,reference,current:record(settings,state.observation),baseline:record(reference,state.observation)});BC.subscribe(s=>{state=s;render();});
-</script></body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>BioScale · Environmental record explorer</title>
+    <link rel="stylesheet" href="bc-demo.css" />
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+    <script type="importmap">
+      {
+        "imports": {
+          "react": "https://esm.sh/react@18.3.1",
+          "react-dom/client": "https://esm.sh/react-dom@18.3.1/client?external=react"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <small>BC-DEMO-01 · ENHANCED TESTS 2</small>
+      <h1>Environmental record explorer</h1>
+      <p>
+        Move continuous illustration controls, compare against a saved reference
+        and revisit configurations. Outputs blend fixed authored endpoint
+        records—not predicted biological responses.
+      </p>
+    </header>
+    <div id="context"></div>
+    <div class="layout">
+      <main>
+        <div class="notice" style="margin-bottom: 16px">
+          Sliders use arbitrary 0–100 illustration settings. Displayed
+          intermediate values are UI interpolation between five fixed record
+          sets. They are not oxygen concentrations, drug doses, pH measurements
+          or treatment predictions.
+        </div>
+        <div id="clone-cards" class="grid3"></div>
+        <div id="plots"></div>
+      </main>
+      <aside>
+        <section class="card pad">
+          <h2>Continuous input demonstrations</h2>
+          <div id="inputs"></div>
+          <div class="row">
+            <button id="pin">Set current as reference</button
+            ><button id="reset">Reset inputs</button>
+          </div>
+          <p class="muted">
+            Zero selects the reference records. A single slider at 100 selects
+            its named endpoint table. Mixed settings blend the authored endpoint
+            tables.
+          </p>
+        </section>
+        <section class="card pad">
+          <h2>Population records included</h2>
+          <div id="filters"></div>
+          <p class="muted">
+            Excluded clones disappear from charts. Shares retain the
+            full-population denominator; filtering does not redistribute
+            populations.
+          </p>
+        </section>
+        <section class="card pad">
+          <h2>Scenario history</h2>
+          <label class="control"
+            >Configuration name
+            <input
+              id="scenario-name"
+              type="search"
+              placeholder="e.g. Illustration A" /></label
+          ><button id="save">Save configuration</button>
+          <div id="history"></div>
+          <div class="row">
+            <button id="export">Export history JSON</button
+            ><label
+              >Import
+              <input
+                id="import"
+                type="file"
+                accept="application/json,.json"
+                style="max-width: 190px"
+            /></label>
+          </div>
+          <p id="history-note" class="muted"></p>
+        </section>
+        <section class="card pad">
+          <h2>Reference / provenance</h2>
+          <p id="reference" class="muted"></p>
+          <button id="download">Download displayed records JSON</button>
+          <p class="muted">
+            BC-DEMO-01 v1. Scenario endpoints are separate authored
+            illustrations, not causal relationships between environment,
+            variants, cell structures or proteins.
+          </p>
+        </section>
+      </aside>
+    </div>
+    <p id="status" role="status">Loading viewer…</p>
+    <footer>
+      Fictional demonstration data—not patient data or biological predictions.
+      Four ordered snapshots, not calibrated durations. No uncertainty displays.
+    </footer>
+    <script src="bc-demo.js"></script>
+    <script type="module">
+      import React, { useEffect, useRef } from "react";
+      import { createRoot } from "react-dom/client";
+      BC.bind();
+      const h = React.createElement,
+        $ = (id) => document.getElementById(id),
+        keys = ["oxygen", "nutrients", "exposure", "acidity"],
+        names = [
+          "Oxygen illustration",
+          "Nutrient illustration",
+          "Exposure illustration",
+          "Acidity illustration",
+        ];
+      let state = BC.state,
+        settings = [0, 0, 0, 0],
+        reference = [0, 0, 0, 0],
+        included = new Set(BC.clones.map((c) => c.id)),
+        history = [];
+      try {
+        const saved = JSON.parse(
+          localStorage.getItem("BC-DEMO-01-scenarios") || "[]",
+        );
+        if (Array.isArray(saved)) history = saved.filter(valid).slice(0, 50);
+      } catch (e) {
+        $("history-note").textContent =
+          "Browser storage unavailable. History remains in this session; export JSON to keep it.";
+      }
+      function valid(record) {
+        return (
+          record &&
+          typeof record.name === "string" &&
+          record.name.length <= 100 &&
+          [record.settings, record.reference].every(
+            (a) =>
+              Array.isArray(a) &&
+              a.length === 4 &&
+              a.every((x) => Number.isFinite(x) && x >= 0 && x <= 100),
+          ) &&
+          BC.clone(record.state?.clone) &&
+          Number.isInteger(record.state?.observation) &&
+          record.state.observation >= 0 &&
+          record.state.observation <= 3 &&
+          (!record.state.compare || BC.clone(record.state.compare))
+        );
+      }
+      function persist() {
+        try {
+          localStorage.setItem("BC-DEMO-01-scenarios", JSON.stringify(history));
+          $("history-note").textContent =
+            "Configurations saved in this preview browser. Export JSON for a portable copy.";
+        } catch (e) {
+          $("history-note").textContent =
+            "History is in memory only. Export JSON to keep a copy.";
+        }
+      }
+      function weights(s) {
+        const v = s.map((x) => x / 100),
+          sum = v.reduce((a, b) => a + b, 0),
+          m = Math.max(...v);
+        return [1 - m, ...v.map((x) => (sum ? (m * x) / sum : 0))];
+      }
+      function record(s, t) {
+        const w = weights(s),
+          counts = BC.clones.map((_, i) =>
+            BC.scenarios.reduce((sum, r, j) => sum + w[j] * r.counts[t][i], 0),
+          ),
+          total = counts.reduce((a, b) => a + b, 0);
+        return {
+          counts,
+          shares: counts.map((x) => (100 * x) / total),
+          traits: BC.clones.map((c, i) =>
+            BC.available(c.id, t)
+              ? [0, 1, 2].map((k) =>
+                  BC.scenarios.reduce(
+                    (sum, r, j) => sum + w[j] * r.traits[i][k],
+                    0,
+                  ),
+                )
+              : null,
+          ),
+        };
+      }
+      $("inputs").innerHTML = keys
+        .map(
+          (key, i) =>
+            '<label class="control">' +
+            names[i] +
+            ' <output id="' +
+            key +
+            '-value">0</output><input id="' +
+            key +
+            '" type="range" min="0" max="100" value="0" step="1"></label>',
+        )
+        .join("");
+      keys.forEach(
+        (key, i) =>
+          ($(key).oninput = (e) => {
+            settings[i] = +e.target.value;
+            render();
+          }),
+      );
+      $("filters").innerHTML = BC.clones
+        .map(
+          (c) =>
+            '<label class="control"><input data-filter="' +
+            c.id +
+            '" type="checkbox" checked> <i class="dot" style="background:' +
+            c.color +
+            '"></i>' +
+            c.id +
+            "</label>",
+        )
+        .join("");
+      document.querySelectorAll("[data-filter]").forEach(
+        (b) =>
+          (b.onchange = () => {
+            b.checked
+              ? included.add(b.dataset.filter)
+              : included.delete(b.dataset.filter);
+            render();
+          }),
+      );
+      function Plot({ id, title, data, layout }) {
+        const ref = useRef();
+        useEffect(() => {
+          let active = true;
+          Plotly.react(
+            ref.current,
+            data,
+            {
+              paper_bgcolor: "white",
+              plot_bgcolor: "white",
+              font: { family: "system-ui", size: 11, color: "#617d85" },
+              margin: { l: 50, r: 25, t: 20, b: 45 },
+              ...layout,
+            },
+            { responsive: true, displaylogo: false },
+          )
+            .then(() => {
+              if (active) ref.current.dataset.ready = "true";
+            })
+            .catch((e) => {
+              $("status").textContent = "Error · " + e.message;
+              console.error(e);
+            });
+          return () => {
+            active = false;
+          };
+        }, [data, layout]);
+        useEffect(() => {
+          const node = ref.current,
+            ro = new ResizeObserver(() => {
+              if (node._fullLayout) Plotly.Plots.resize(node);
+            });
+          ro.observe(node);
+          return () => {
+            ro.disconnect();
+            Plotly.purge(node);
+          };
+        }, []);
+        return h(
+          "section",
+          { className: "card" },
+          h("div", { className: "bar" }, h("h2", null, title)),
+          h("div", {
+            className: "chart",
+            ref,
+            id,
+            style: { height: id === "traits" ? 270 : 310 },
+          }),
+        );
+      }
+      const root = createRoot($("plots"));
+      function drawHistory() {
+        $("history").innerHTML = history
+          .map(
+            (r, i) =>
+              '<div class="chip" style="--clone:#168a78"><b>' +
+              BC.escape(r.name) +
+              '</b><p class="small">' +
+              BC.escape(r.state.clone) +
+              " · T" +
+              r.state.observation +
+              '</p><button data-restore="' +
+              i +
+              '">Restore</button> <button data-delete="' +
+              i +
+              '">Remove</button></div>',
+          )
+          .join("");
+        document.querySelectorAll("[data-restore]").forEach(
+          (b) =>
+            (b.onclick = () => {
+              const r = history[+b.dataset.restore];
+              settings = [...r.settings];
+              reference = [...r.reference];
+              BC.set(r.state);
+              render();
+            }),
+        );
+        document.querySelectorAll("[data-delete]").forEach(
+          (b) =>
+            (b.onclick = () => {
+              history.splice(+b.dataset.delete, 1);
+              persist();
+              drawHistory();
+            }),
+        );
+      }
+      function render() {
+        keys.forEach((key, i) => {
+          $(key).value = settings[i];
+          $(key + "-value").textContent = settings[i];
+        });
+        const cur = record(settings, state.observation),
+          ref = record(reference, state.observation),
+          ids = BC.clones.filter((c) => included.has(c.id)),
+          x = BC.observations;
+        $("clone-cards").innerHTML = ids
+          .map((c) => {
+            const i = BC.clones.indexOf(c);
+            return (
+              '<button data-pick="' +
+              c.id +
+              '" class="card pad" style="border-top:4px solid ' +
+              c.color +
+              ';text-align:left"><b>' +
+              c.id +
+              "</b><p>" +
+              (BC.available(c.id, state.observation)
+                ? cur.shares[i].toFixed(1) +
+                  "% · " +
+                  (cur.shares[i] - ref.shares[i]).toFixed(1) +
+                  " pp vs reference"
+                : "No record at T" + state.observation) +
+              "</p></button>"
+            );
+          })
+          .join("");
+        document
+          .querySelectorAll("[data-pick]")
+          .forEach(
+            (b) => (b.onclick = () => BC.set({ clone: b.dataset.pick })),
+          );
+        const traces = ids.flatMap((c) => {
+          const i = BC.clones.indexOf(c);
+          return [
+            {
+              x,
+              y: x.map((_, t) => record(settings, t).shares[i]),
+              name: c.id,
+              line: { color: c.color, width: state.clone === c.id ? 4 : 2 },
+              mode: "lines+markers",
+              type: "scatter",
+            },
+            {
+              x,
+              y: x.map((_, t) => record(reference, t).shares[i]),
+              name: c.id + " reference",
+              line: { color: c.color, dash: "dot", width: 1 },
+              opacity: 0.55,
+              mode: "lines",
+              type: "scatter",
+            },
+          ];
+        });
+        const bars = [
+          {
+            x: ids.map((c) => c.id),
+            y: ids.map((c) => ref.shares[BC.clones.indexOf(c)]),
+            name: "Reference",
+            type: "bar",
+            marker: { color: "#cfdcdf" },
+          },
+          {
+            x: ids.map((c) => c.id),
+            y: ids.map((c) => cur.shares[BC.clones.indexOf(c)]),
+            name: "Current",
+            type: "bar",
+            marker: { color: ids.map((c) => c.color) },
+          },
+        ];
+        const composition = ids.map((c) => {
+          const i = BC.clones.indexOf(c);
+          return {
+            x,
+            y: x.map((_, t) => record(settings, t).shares[i]),
+            name: c.id,
+            type: "scatter",
+            stackgroup: "population",
+            fillcolor: c.color,
+            line: { color: c.color },
+          };
+        });
+        const heat = [
+          {
+            type: "heatmap",
+            x: ["Feature A", "Feature B", "Feature C"],
+            y: ids.map((c) => c.id),
+            z: ids.map((c) => {
+              const i = BC.clones.indexOf(c);
+              return cur.traits[i]
+                ? cur.traits[i].map((v, k) => v - ref.traits[i][k])
+                : [null, null, null];
+            }),
+            zmid: 0,
+            colorscale: [
+              [0, "#6477a5"],
+              [0.5, "#f7fafa"],
+              [1, "#cb7a8e"],
+            ],
+            colorbar: { title: "Δ demo score", thickness: 10 },
+          },
+        ];
+        root.render(
+          h(
+            React.Fragment,
+            null,
+            h(Plot, {
+              id: "trajectory",
+              title: "Current / reference population records",
+              data: traces,
+              layout: {
+                yaxis: { title: "Share of full population (%)" },
+                shapes: [
+                  {
+                    type: "line",
+                    xref: "x",
+                    yref: "paper",
+                    x0: "T" + state.observation,
+                    x1: "T" + state.observation,
+                    y0: 0,
+                    y1: 1,
+                    line: { dash: "dot", color: "#244b53" },
+                  },
+                ],
+              },
+            }),
+            h(
+              "div",
+              { className: "grid2" },
+              h(Plot, {
+                id: "comparison",
+                title: "Snapshot comparison · T" + state.observation,
+                data: bars,
+                layout: {
+                  barmode: "group",
+                  yaxis: { range: [0, 100], ticksuffix: "%" },
+                },
+              }),
+              h(Plot, {
+                id: "composition",
+                title: "Included population composition",
+                data: composition,
+                layout: { yaxis: { range: [0, 100], ticksuffix: "%" } },
+              }),
+            ),
+            h(Plot, {
+              id: "traits",
+              title:
+                "Illustrative feature differences · current minus reference",
+              data: heat,
+              layout: {},
+            }),
+          ),
+        );
+        $("reference").textContent =
+          "Reference settings: " +
+          reference.join(" / ") +
+          ". Endpoint weights: " +
+          weights(settings)
+            .map((w) => w.toFixed(2))
+            .join(" / ") +
+          ".";
+        $("status").textContent =
+          "Ready · React + Plotly · fixed record interpolation · " +
+          ids.length +
+          " included clones";
+        drawHistory();
+      }
+      $("pin").onclick = () => {
+        reference = [...settings];
+        render();
+      };
+      $("reset").onclick = () => {
+        settings = [0, 0, 0, 0];
+        reference = [0, 0, 0, 0];
+        render();
+      };
+      $("save").onclick = () => {
+        history.unshift({
+          name:
+            $("scenario-name").value.slice(0, 100) ||
+            "Configuration " + (history.length + 1),
+          settings: [...settings],
+          reference: [...reference],
+          state: BC.state,
+        });
+        history = history.slice(0, 50);
+        persist();
+        drawHistory();
+      };
+      $("export").onclick = () =>
+        BC.download("BC-DEMO-01-scenario-history.json", {
+          dataset: BC.dataset,
+          source: "Invented UI configurations",
+          history,
+        });
+      $("import").onchange = async (e) => {
+        try {
+          const f = e.target.files[0];
+          if (!f) return;
+          if (f.size > 1000000) throw Error("File is too large");
+          const value = JSON.parse(await f.text());
+          if (
+            value.dataset !== BC.dataset ||
+            !Array.isArray(value.history) ||
+            value.history.length > 50 ||
+            !value.history.every(valid)
+          )
+            throw Error(
+              "Use an exported BC-DEMO-01 history file with at most 50 configurations",
+            );
+          history = value.history;
+          persist();
+          drawHistory();
+        } catch (error) {
+          $("history-note").textContent = "Import rejected: " + error.message;
+        }
+      };
+      $("download").onclick = () =>
+        BC.download("BC-DEMO-01-displayed-environment.json", {
+          source: "Invented endpoint records; UI interpolation only",
+          state: BC.state,
+          settings,
+          reference,
+          current: record(settings, state.observation),
+          baseline: record(reference, state.observation),
+        });
+      BC.subscribe((s) => {
+        state = s;
+        render();
+      });
+    </script>
+  </body>
+</html>

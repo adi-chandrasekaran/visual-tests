@@ -1,20 +1,379 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BioScale · Clonal lineage atlas</title><link rel="stylesheet" href="bc-demo.css"><script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script></head><body><header><small>BC-DEMO-01 · ENHANCED TESTS 2</small><h1>Clonal lineage atlas</h1><p>Follow the fictional BC-00 founder and its descendants through four observation snapshots. Select two clones to trace their shared ancestry.</p></header><div id="context"></div>
-<div class="layout"><main><section class="card"><div class="bar"><h2>Progressive radial history</h2><div class="actions"><button id="zoom-in">Zoom +</button><button id="zoom-out">Zoom −</button><button id="reset">Reset view</button><label><input id="rings" type="checkbox" checked>Annotation rings</label></div></div><svg id="tree" class="responsive" viewBox="0 0 900 800" aria-label="Radial clone ancestry and observation annotation rings" role="img"></svg><div class="legend">Ring 1: exclusive population share · Ring 2: inherited variants · Ring 3: nucleus scale. Radius: first-appearance observation, not genetic distance.</div></section><section class="card pad"><h2>Snapshot records</h2><div class="scroll"><table><thead><tr><th>Clone</th><th>Parent</th><th>First record</th><th>Own count</th><th>Inherited variants</th></tr></thead><tbody id="records"></tbody></table></div></section></main><aside><section class="card pad"><h2>Selected ancestry</h2><div id="ancestry" class="inspector"></div><div id="comparison" class="notice" style="margin-top:14px"></div></section><section class="card pad"><h2>Expand / collapse</h2><div id="branches"></div><button id="expand-all">Expand all branches</button><p class="muted">Collapsing BC-01 hides its descendants in the tree only. Snapshot records remain available. Hidden selected clones are listed in the inspector.</p></section><section class="card pad"><h2>Provenance</h2><p class="muted">BC-DEMO-01 v1. Every branch, count, cellular scale and variant record is invented. A highlighted common ancestor indicates the supplied parent links—not inferred phylogeny.</p><button id="export">Download snapshot JSON</button></section></aside></div><p id="status" role="status">Loading viewer…</p><footer>Fictional demonstration data—not patient data or biological predictions. Four ordered snapshots, not calibrated durations. No uncertainty displays.</footer><script src="bc-demo.js"></script><script>
-BC.bind();const svg=d3.select('#tree'),viewport=svg.append('g'),drawing=viewport.append('g').attr('transform','translate(450,400)'),collapsed=new Set();
-const zoom=d3.zoom().scaleExtent([.6,3]).on('zoom',e=>viewport.attr('transform',e.transform));svg.call(zoom);
-function common(a,b){const other=new Set(BC.path(b).map(c=>c.id));return BC.path(a).filter(c=>other.has(c.id)).at(-1);}
-function draw(s){drawing.selectAll('*').remove();const t=s.observation,visible=BC.clones.filter(c=>c.birth<=t&&!BC.path(c.id).slice(0,-1).some(p=>collapsed.has(p.id)));
- const points={'BC-00':[0,0],'BC-01':[76.604,-64.279],'BC-02':[-86.603,50],'BC-03':[153.209,-128.558]};
- [1,2,3].forEach(i=>{drawing.append('circle').attr('r',i*100).attr('fill','none').attr('stroke','#e0e9eb').attr('stroke-dasharray','3 6');drawing.append('text').attr('x',8).attr('y',i*100-7).attr('font-size',11).attr('fill','#7a939a').text('First appearance T'+i);});
- const selectedPath=new Set(BC.path(s.clone).map(c=>c.id)),cmpPath=new Set(s.compare?BC.path(s.compare).map(c=>c.id):[]),ancestor=s.compare?common(s.clone,s.compare):null;
- visible.filter(c=>c.parent).forEach(c=>{const a=points[c.parent],b=points[c.id];drawing.append('path').attr('d','M'+a+' Q'+a[0]+','+b[1]+' '+b).attr('fill','none').attr('stroke',c.color).attr('stroke-width',selectedPath.has(c.id)||cmpPath.has(c.id)?7:3).attr('opacity',selectedPath.has(c.id)||cmpPath.has(c.id)?1:.4);});
- visible.forEach(c=>{const p=points[c.id],g=drawing.append('g').attr('transform','translate('+p+')').attr('tabindex',0).attr('role','button').attr('aria-label','Select '+c.id).style('cursor','pointer');g.append('circle').attr('r',c.id===s.clone?20:15).attr('fill',c.color).attr('stroke',ancestor?.id===c.id?'#e1b236':'white').attr('stroke-width',ancestor?.id===c.id?6:3);g.append('text').attr('x',24).attr('y',4).attr('font-size',14).attr('font-weight',600).attr('fill','#29414a').text(c.id+(collapsed.has(c.id)?' [+]':''));g.append('text').attr('x',24).attr('y',23).attr('font-size',10).attr('fill','#71858c').text(c.name+' · T'+c.birth);g.on('click',()=>BC.set({clone:c.id})).on('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();BC.set({clone:c.id});}});});
- if(document.getElementById('rings').checked){const counts=BC.histories.baseline[t],total=d3.sum(counts);BC.clones.forEach((c,i)=>{const a=i*Math.PI/2+.025,b=(i+1)*Math.PI/2-.025,exists=BC.available(c.id,t),vals=[exists?counts[i]/total:0,exists?BC.inherited(c.id,t).length/3:0,exists?(BC.cell(c.id,t).nucleus-.8)/.6:0];vals.forEach((value,j)=>{const arc=d3.arc().innerRadius(326+j*15).outerRadius(338+j*15).startAngle(a).endAngle(b);drawing.append('path').attr('d',arc()).attr('fill',exists?d3.interpolateRgb('#edf3f3',c.color)(Math.max(.15,Math.min(1,value))):'#f3f3f3').attr('stroke','white').style('cursor','pointer').on('click',()=>BC.set({clone:c.id})).append('title').text(c.id+' · '+['Own share '+(100*value).toFixed(1)+'%','Inherited variants '+BC.inherited(c.id,t).length,'Nucleus scale '+(BC.cell(c.id,t)?.nucleus??'unavailable')][j]);});const angle=(a+b)/2,p=[Math.sin(angle)*388,-Math.cos(angle)*388];drawing.append('text').attr('x',p[0]).attr('y',p[1]).attr('text-anchor','middle').attr('font-size',12).attr('fill',c.color).text(c.id+(exists?'':' · no record'));});}
- document.getElementById('ancestry').innerHTML='<b>'+BC.escape(s.clone)+' · T'+t+'</b><p>'+BC.path(s.clone).map(c=>c.id).join(' → ')+'</p>'+(BC.available(s.clone,t)?'<p>Own count: '+BC.histories.baseline[t][BC.clones.indexOf(BC.clone(s.clone))]+'<br>Inherited variants: '+BC.inherited(s.clone,t).map(v=>v.id).join(', ')+'</p>':'<div class="missing">No record at T'+t+'. First appears T'+BC.clone(s.clone).birth+'.</div>')+(visible.some(c=>c.id===s.clone)?'':'<p>Selected clone is hidden by time or branch collapse.</p>');
- document.getElementById('comparison').textContent=s.compare?'Compare '+s.clone+' / '+s.compare+' · common ancestor '+ancestor.id+(BC.available(s.clone,t)&&BC.available(s.compare,t)?'':' · one or both records unavailable at T'+t):'Choose a comparison clone to highlight both paths and their last shared ancestor.';
- document.getElementById('records').innerHTML=BC.clones.map((c,i)=>'<tr class="'+(c.id===s.clone?'selected':'')+'"><td><button data-clone="'+c.id+'"><i class="dot" style="background:'+c.color+'"></i>'+c.id+'</button></td><td>'+(c.parent||'—')+'</td><td>T'+c.birth+'</td><td>'+(c.birth<=t?BC.histories.baseline[t][i]:'No record')+'</td><td>'+(c.birth<=t?BC.inherited(c.id,t).map(v=>v.id).join(', '):'—')+'</td></tr>').join('');document.querySelectorAll('[data-clone]').forEach(b=>b.onclick=()=>BC.set({clone:b.dataset.clone}));
- document.getElementById('branches').innerHTML=BC.clones.filter(c=>BC.clones.some(x=>x.parent===c.id)).map(c=>'<button data-collapse="'+c.id+'" style="margin:0 5px 10px 0">'+(collapsed.has(c.id)?'Expand ':'Collapse ')+c.id+'</button>').join('');document.querySelectorAll('[data-collapse]').forEach(b=>b.onclick=()=>{collapsed.has(b.dataset.collapse)?collapsed.delete(b.dataset.collapse):collapsed.add(b.dataset.collapse);draw(BC.state);});document.getElementById('status').textContent='Ready · D3.js · '+visible.length+' visible clones at T'+t;
-}
-document.getElementById('rings').onchange=()=>draw(BC.state);document.getElementById('expand-all').onclick=()=>{collapsed.clear();draw(BC.state);};document.getElementById('zoom-in').onclick=()=>svg.call(zoom.scaleBy,1.2);document.getElementById('zoom-out').onclick=()=>svg.call(zoom.scaleBy,.8);document.getElementById('reset').onclick=()=>{collapsed.clear();svg.call(zoom.transform,d3.zoomIdentity);draw(BC.state);};document.getElementById('export').onclick=()=>BC.download('BC-DEMO-01-lineage.json',{source:'Invented records',selection:BC.state,clones:BC.clones,counts:BC.histories.baseline[BC.state.observation]});BC.subscribe(draw);
-</script></body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>BioScale · Clonal lineage atlas</title>
+    <link rel="stylesheet" href="bc-demo.css" />
+    <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  </head>
+  <body>
+    <header>
+      <small>BC-DEMO-01 · ENHANCED TESTS 2</small>
+      <h1>Clonal lineage atlas</h1>
+      <p>
+        Follow the fictional BC-00 founder and its descendants through four
+        observation snapshots. Select two clones to trace their shared ancestry.
+      </p>
+    </header>
+    <div id="context"></div>
+    <div class="layout">
+      <main>
+        <section class="card">
+          <div class="bar">
+            <h2>Progressive radial history</h2>
+            <div class="actions">
+              <button id="zoom-in">Zoom +</button
+              ><button id="zoom-out">Zoom −</button
+              ><button id="reset">Reset view</button
+              ><label
+                ><input id="rings" type="checkbox" checked />Annotation
+                rings</label
+              >
+            </div>
+          </div>
+          <svg
+            id="tree"
+            class="responsive"
+            viewBox="0 0 900 800"
+            aria-label="Radial clone ancestry and observation annotation rings"
+            role="img"
+          ></svg>
+          <div class="legend">
+            Ring 1: exclusive population share · Ring 2: inherited variants ·
+            Ring 3: nucleus scale. Radius: first-appearance observation, not
+            genetic distance.
+          </div>
+        </section>
+        <section class="card pad">
+          <h2>Snapshot records</h2>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Clone</th>
+                  <th>Parent</th>
+                  <th>First record</th>
+                  <th>Own count</th>
+                  <th>Inherited variants</th>
+                </tr>
+              </thead>
+              <tbody id="records"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+      <aside>
+        <section class="card pad">
+          <h2>Selected ancestry</h2>
+          <div id="ancestry" class="inspector"></div>
+          <div id="comparison" class="notice" style="margin-top: 14px"></div>
+        </section>
+        <section class="card pad">
+          <h2>Expand / collapse</h2>
+          <div id="branches"></div>
+          <button id="expand-all">Expand all branches</button>
+          <p class="muted">
+            Collapsing BC-01 hides its descendants in the tree only. Snapshot
+            records remain available. Hidden selected clones are listed in the
+            inspector.
+          </p>
+        </section>
+        <section class="card pad">
+          <h2>Provenance</h2>
+          <p class="muted">
+            BC-DEMO-01 v1. Every branch, count, cellular scale and variant
+            record is invented. A highlighted common ancestor indicates the
+            supplied parent links—not inferred phylogeny.
+          </p>
+          <button id="export">Download snapshot JSON</button>
+        </section>
+      </aside>
+    </div>
+    <p id="status" role="status">Loading viewer…</p>
+    <footer>
+      Fictional demonstration data—not patient data or biological predictions.
+      Four ordered snapshots, not calibrated durations. No uncertainty displays.
+    </footer>
+    <script src="bc-demo.js"></script>
+    <script>
+      BC.bind();
+      const svg = d3.select("#tree"),
+        viewport = svg.append("g"),
+        drawing = viewport.append("g").attr("transform", "translate(450,400)"),
+        collapsed = new Set();
+      const zoom = d3
+        .zoom()
+        .scaleExtent([0.6, 3])
+        .on("zoom", (e) => viewport.attr("transform", e.transform));
+      svg.call(zoom);
+      function common(a, b) {
+        const other = new Set(BC.path(b).map((c) => c.id));
+        return BC.path(a)
+          .filter((c) => other.has(c.id))
+          .at(-1);
+      }
+      function draw(s) {
+        drawing.selectAll("*").remove();
+        const t = s.observation,
+          visible = BC.clones.filter(
+            (c) =>
+              c.birth <= t &&
+              !BC.path(c.id)
+                .slice(0, -1)
+                .some((p) => collapsed.has(p.id)),
+          );
+        const points = {
+          "BC-00": [0, 0],
+          "BC-01": [76.604, -64.279],
+          "BC-02": [-86.603, 50],
+          "BC-03": [153.209, -128.558],
+        };
+        [1, 2, 3].forEach((i) => {
+          drawing
+            .append("circle")
+            .attr("r", i * 100)
+            .attr("fill", "none")
+            .attr("stroke", "#e0e9eb")
+            .attr("stroke-dasharray", "3 6");
+          drawing
+            .append("text")
+            .attr("x", 8)
+            .attr("y", i * 100 - 7)
+            .attr("font-size", 11)
+            .attr("fill", "#7a939a")
+            .text("First appearance T" + i);
+        });
+        const selectedPath = new Set(BC.path(s.clone).map((c) => c.id)),
+          cmpPath = new Set(
+            s.compare ? BC.path(s.compare).map((c) => c.id) : [],
+          ),
+          ancestor = s.compare ? common(s.clone, s.compare) : null;
+        visible
+          .filter((c) => c.parent)
+          .forEach((c) => {
+            const a = points[c.parent],
+              b = points[c.id];
+            drawing
+              .append("path")
+              .attr("d", "M" + a + " Q" + a[0] + "," + b[1] + " " + b)
+              .attr("fill", "none")
+              .attr("stroke", c.color)
+              .attr(
+                "stroke-width",
+                selectedPath.has(c.id) || cmpPath.has(c.id) ? 7 : 3,
+              )
+              .attr(
+                "opacity",
+                selectedPath.has(c.id) || cmpPath.has(c.id) ? 1 : 0.4,
+              );
+          });
+        visible.forEach((c) => {
+          const p = points[c.id],
+            g = drawing
+              .append("g")
+              .attr("transform", "translate(" + p + ")")
+              .attr("tabindex", 0)
+              .attr("role", "button")
+              .attr("aria-label", "Select " + c.id)
+              .style("cursor", "pointer");
+          g.append("circle")
+            .attr("r", c.id === s.clone ? 20 : 15)
+            .attr("fill", c.color)
+            .attr("stroke", ancestor?.id === c.id ? "#e1b236" : "white")
+            .attr("stroke-width", ancestor?.id === c.id ? 6 : 3);
+          g.append("text")
+            .attr("x", 24)
+            .attr("y", 4)
+            .attr("font-size", 14)
+            .attr("font-weight", 600)
+            .attr("fill", "#29414a")
+            .text(c.id + (collapsed.has(c.id) ? " [+]" : ""));
+          g.append("text")
+            .attr("x", 24)
+            .attr("y", 23)
+            .attr("font-size", 10)
+            .attr("fill", "#71858c")
+            .text(c.name + " · T" + c.birth);
+          g.on("click", () => BC.set({ clone: c.id })).on("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              BC.set({ clone: c.id });
+            }
+          });
+        });
+        if (document.getElementById("rings").checked) {
+          const counts = BC.histories.baseline[t],
+            total = d3.sum(counts);
+          BC.clones.forEach((c, i) => {
+            const a = (i * Math.PI) / 2 + 0.025,
+              b = ((i + 1) * Math.PI) / 2 - 0.025,
+              exists = BC.available(c.id, t),
+              vals = [
+                exists ? counts[i] / total : 0,
+                exists ? BC.inherited(c.id, t).length / 3 : 0,
+                exists ? (BC.cell(c.id, t).nucleus - 0.8) / 0.6 : 0,
+              ];
+            vals.forEach((value, j) => {
+              const arc = d3
+                .arc()
+                .innerRadius(326 + j * 15)
+                .outerRadius(338 + j * 15)
+                .startAngle(a)
+                .endAngle(b);
+              drawing
+                .append("path")
+                .attr("d", arc())
+                .attr(
+                  "fill",
+                  exists
+                    ? d3.interpolateRgb(
+                        "#edf3f3",
+                        c.color,
+                      )(Math.max(0.15, Math.min(1, value)))
+                    : "#f3f3f3",
+                )
+                .attr("stroke", "white")
+                .style("cursor", "pointer")
+                .on("click", () => BC.set({ clone: c.id }))
+                .append("title")
+                .text(
+                  c.id +
+                    " · " +
+                    [
+                      "Own share " + (100 * value).toFixed(1) + "%",
+                      "Inherited variants " + BC.inherited(c.id, t).length,
+                      "Nucleus scale " +
+                        (BC.cell(c.id, t)?.nucleus ?? "unavailable"),
+                    ][j],
+                );
+            });
+            const angle = (a + b) / 2,
+              p = [Math.sin(angle) * 388, -Math.cos(angle) * 388];
+            drawing
+              .append("text")
+              .attr("x", p[0])
+              .attr("y", p[1])
+              .attr("text-anchor", "middle")
+              .attr("font-size", 12)
+              .attr("fill", c.color)
+              .text(c.id + (exists ? "" : " · no record"));
+          });
+        }
+        document.getElementById("ancestry").innerHTML =
+          "<b>" +
+          BC.escape(s.clone) +
+          " · T" +
+          t +
+          "</b><p>" +
+          BC.path(s.clone)
+            .map((c) => c.id)
+            .join(" → ") +
+          "</p>" +
+          (BC.available(s.clone, t)
+            ? "<p>Own count: " +
+              BC.histories.baseline[t][BC.clones.indexOf(BC.clone(s.clone))] +
+              "<br>Inherited variants: " +
+              BC.inherited(s.clone, t)
+                .map((v) => v.id)
+                .join(", ") +
+              "</p>"
+            : '<div class="missing">No record at T' +
+              t +
+              ". First appears T" +
+              BC.clone(s.clone).birth +
+              ".</div>") +
+          (visible.some((c) => c.id === s.clone)
+            ? ""
+            : "<p>Selected clone is hidden by time or branch collapse.</p>");
+        document.getElementById("comparison").textContent = s.compare
+          ? "Compare " +
+            s.clone +
+            " / " +
+            s.compare +
+            " · common ancestor " +
+            ancestor.id +
+            (BC.available(s.clone, t) && BC.available(s.compare, t)
+              ? ""
+              : " · one or both records unavailable at T" + t)
+          : "Choose a comparison clone to highlight both paths and their last shared ancestor.";
+        document.getElementById("records").innerHTML = BC.clones
+          .map(
+            (c, i) =>
+              '<tr class="' +
+              (c.id === s.clone ? "selected" : "") +
+              '"><td><button data-clone="' +
+              c.id +
+              '"><i class="dot" style="background:' +
+              c.color +
+              '"></i>' +
+              c.id +
+              "</button></td><td>" +
+              (c.parent || "—") +
+              "</td><td>T" +
+              c.birth +
+              "</td><td>" +
+              (c.birth <= t ? BC.histories.baseline[t][i] : "No record") +
+              "</td><td>" +
+              (c.birth <= t
+                ? BC.inherited(c.id, t)
+                    .map((v) => v.id)
+                    .join(", ")
+                : "—") +
+              "</td></tr>",
+          )
+          .join("");
+        document
+          .querySelectorAll("[data-clone]")
+          .forEach(
+            (b) => (b.onclick = () => BC.set({ clone: b.dataset.clone })),
+          );
+        document.getElementById("branches").innerHTML = BC.clones
+          .filter((c) => BC.clones.some((x) => x.parent === c.id))
+          .map(
+            (c) =>
+              '<button data-collapse="' +
+              c.id +
+              '" style="margin:0 5px 10px 0">' +
+              (collapsed.has(c.id) ? "Expand " : "Collapse ") +
+              c.id +
+              "</button>",
+          )
+          .join("");
+        document.querySelectorAll("[data-collapse]").forEach(
+          (b) =>
+            (b.onclick = () => {
+              collapsed.has(b.dataset.collapse)
+                ? collapsed.delete(b.dataset.collapse)
+                : collapsed.add(b.dataset.collapse);
+              draw(BC.state);
+            }),
+        );
+        document.getElementById("status").textContent =
+          "Ready · D3.js · " + visible.length + " visible clones at T" + t;
+      }
+      document.getElementById("rings").onchange = () => draw(BC.state);
+      document.getElementById("expand-all").onclick = () => {
+        collapsed.clear();
+        draw(BC.state);
+      };
+      document.getElementById("zoom-in").onclick = () =>
+        svg.call(zoom.scaleBy, 1.2);
+      document.getElementById("zoom-out").onclick = () =>
+        svg.call(zoom.scaleBy, 0.8);
+      document.getElementById("reset").onclick = () => {
+        collapsed.clear();
+        svg.call(zoom.transform, d3.zoomIdentity);
+        draw(BC.state);
+      };
+      document.getElementById("export").onclick = () =>
+        BC.download("BC-DEMO-01-lineage.json", {
+          source: "Invented records",
+          selection: BC.state,
+          clones: BC.clones,
+          counts: BC.histories.baseline[BC.state.observation],
+        });
+      BC.subscribe(draw);
+    </script>
+  </body>
+</html>

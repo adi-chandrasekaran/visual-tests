@@ -1,107 +1,763 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BioScale · Cellular records explorer</title><link rel="stylesheet" href="bc-demo.css"><script type="importmap">
-    { "imports": {
-      "react": "https://esm.sh/react@18.3.1",
-      "react/jsx-runtime": "https://esm.sh/react@18.3.1/jsx-runtime?external=react",
-      "react-dom": "https://esm.sh/react-dom@18.3.1?external=react",
-      "react-dom/client": "https://esm.sh/react-dom@18.3.1/client?external=react",
-      "@react-three/fiber": "https://esm.sh/@react-three/fiber@8.17.10?external=react,react-dom,three",
-      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
-    } }
-  </script></head><body><header><small>BC-DEMO-01 · ENHANCED TESTS 2</small><h1>Cellular records explorer</h1><p>Inspect invented cellular observations for the same clone and snapshot. Compare structures with a parent or descendant, or explore the illustrative tissue map.</p></header><div id="context"></div>
-<div class="layout"><main><section class="card"><div class="bar"><h2>Cellular observation</h2><div class="actions"><label>View <select id="view"><option value="cell">Cell interior</option><option value="tissue">Tissue distribution</option></select></label><label>Highlight <select id="structure"></select></label><button id="focus">Focus structure</button><button id="isolate">Isolate</button><button id="reset">Reset view</button></div></div><div id="scenes"></div><div class="legend">Orbit: drag · zoom: wheel · pan: right-drag · click an organelle or tissue cell. Distances and cellular scales use arbitrary units.</div></section><section class="card pad"><h2>Annotated structural differences</h2><div id="differences"></div></section></main><aside><section class="card pad"><h2>Layer controls</h2><div id="layers"></div><label class="control">Membrane opacity <input id="opacity" type="range" min="0" max="60" value="12"></label><label class="control">Exploded separation <input id="explode" type="range" min="0" max="100" value="0"></label><div class="row"><button id="all">Show all</button><button id="compare-parent">Compare parent</button></div></section><section class="card pad"><h2>Cross-section</h2><label><input id="clipping" type="checkbox"> Enable clipping plane</label><label class="control">Axis <select id="axis"><option>x</option><option>y</option><option>z</option></select></label><label class="control">Plane position <input id="cut" type="range" min="-8" max="8" step="0.1" value="0"></label><p class="muted">Cuts are uncapped. Exploded positions are for inspection, not recorded spatial anatomy.</p></section><section class="card pad"><h2>Selected structure / provenance</h2><div id="structure-note" class="inspector"></div><p class="muted">CELL records contain authored nucleus scale, mitochondrion count and vesicle count. Tissue sites are fixed representative locations—not measured distributions or clone abundances. Highlighted differences are supplied annotations, not effects inferred from variants.</p><button id="snapshot">Download scene PNG</button></section></aside></div><p id="status" role="status">Loading viewer…</p><footer>Fictional demonstration data—not patient data or biological predictions. Four ordered snapshots, not calibrated durations. No uncertainty displays.</footer><script src="bc-demo.js"></script><script type="module">
-import React,{useMemo,useEffect} from 'react';import {createRoot} from 'react-dom/client';import {Canvas,useThree,useFrame} from '@react-three/fiber';import * as THREE from 'three';import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-const h=React.createElement;
-    const structures = [
-      { id: 'membrane', name: 'Cell membrane', color: '#72ac9e', count: 1, centre: [0,0,0], note: 'Irregular outer envelope encloses the cell. Lower opacity reveals overlapping internal structures.', detail: 'Boundary surface · procedural mesh' },
-      { id: 'nucleus', name: 'Nucleus', color: '#6e91c6', count: 1, centre: [-.5,.45,0], note: 'Central nuclear envelope with pore rings and an internal nucleolus. The purple surrounding network is a separate ER layer.', detail: 'Nuclear envelope + 48 pore markers + nucleolus' },
-      { id: 'er', name: 'Endoplasmic reticulum', color: '#ac70aa', count: 24, centre: [-1.7,.25,1.3], note: 'A winding network wraps around the nucleus. Individual tubes create a distinguishable, layered interior.', detail: '24 procedural tubular paths' },
-      { id: 'mitochondria', name: 'Mitochondria', color: '#d69147', count: 12, centre: [3.5,.2,1.8], note: 'Elongated organelles distributed around the nucleus. Each has an outer shell and folded internal cristae.', detail: '12 shells with internal fold geometry' },
-      { id: 'golgi', name: 'Golgi apparatus', color: '#d485a0', count: 7, centre: [2.6,.65,-.5], note: 'Stacked curved cisternae form a distinct layered structure near the nucleus.', detail: '7 curved, flattened cisternae' },
-      { id: 'cytoskeleton', name: 'Cytoskeleton', color: '#c3ab3e', count: 36, centre: [0,-.7,2.8], note: 'Long curved filaments span the cell and provide spatial context around organelles.', detail: '36 deterministic filament paths' },
-      { id: 'vesicles', name: 'Vesicles', color: '#52a99c', count: 30, centre: [-3.3,.4,-1.3], note: 'Small transport compartments distributed through the cytoplasm.', detail: '30 spherical compartments' }
-    ];
-    const defaults = () => Object.fromEntries(structures.map(s => [s.id, true]));
-    // Geometry is invented and deterministic. No segmented microscopy or calibrated biology.
-    function makeCell(record) {
-      const root = new THREE.Group();
-      const groups = {};
-      const material = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: .52, metalness: .02, side: THREE.DoubleSide, ...extra });
-      const sphere = new THREE.SphereGeometry(1, 36, 24);
-      function mesh(parent, geometry, mat, position = [0,0,0], scale = [1,1,1]) {
-        const object = new THREE.Mesh(geometry, mat); object.position.set(...position); object.scale.set(...scale); object.castShadow = true; object.receiveShadow = true; parent.add(object); return object;
-      }
-      function tube(parent, points, radius, mat) { return mesh(parent, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 72, radius, 6, false), mat); }
-      structures.forEach(s => { const group = new THREE.Group(); group.name = s.id; group.userData.structure = s.id; root.add(group); groups[s.id] = group; });
-      const membraneGeo = new THREE.SphereGeometry(1, 100, 64);
-      const positions = membraneGeo.attributes.position;
-      for (let i = 0; i < positions.count; i++) {
-        const x = positions.getX(i), y = positions.getY(i), z = positions.getZ(i);
-        const angle = Math.atan2(z,x), ripple = 1 + .07 * Math.sin(angle * 5) * (1 - y*y) + .035 * Math.cos(angle * 9 + y * 4);
-        positions.setXYZ(i, x * 5.9 * ripple, y * 2.05 * (1 + .1 * Math.sin(angle * 3)), z * 4.25 * ripple);
-      }
-      membraneGeo.computeVertexNormals();
-      mesh(groups.membrane, membraneGeo, material('#72ac9e', { transparent: true, opacity: .12, depthWrite: false }));
-      mesh(groups.nucleus, sphere, material('#7194c6', { transparent: true, opacity: .92 }), [-.5,.45,0], [1.8,1.45,1.65]);
-      mesh(groups.nucleus, sphere, material('#506a9e'), [-.85,.8,.25], [.52,.44,.48]);
-      for (let i=0; i<48; i++) {
-        const y = 1 - 2 * (i + .5) / 48, theta = i * 2.399963, r = Math.sqrt(1-y*y);
-        const normal = new THREE.Vector3(r*Math.cos(theta), y, r*Math.sin(theta));
-        const pore = mesh(groups.nucleus, new THREE.TorusGeometry(.085,.022,6,12), material('#c1cce7'), [-.5 + normal.x*1.81,.45 + normal.y*1.46,normal.z*1.66]);
-        pore.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1), normal);
-      }
-      const erMat = material('#ac70aa');
-      for (let k=0; k<24; k++) {
-        const points = [];
-        for (let j=0; j<=80; j++) {
-          const t = j/80 * Math.PI * 1.65 + k * .39, r = 2.05 + (k%6)*.20 + .22*Math.sin(t*4+k);
-          points.push(new THREE.Vector3(-.5+r*Math.cos(t), -.95 + Math.floor(k/6)*.55 + .22*Math.sin(t*3+k), r*.83*Math.sin(t)));
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>BioScale · Cellular records explorer</title>
+    <link rel="stylesheet" href="bc-demo.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "react": "https://esm.sh/react@18.3.1",
+          "react/jsx-runtime": "https://esm.sh/react@18.3.1/jsx-runtime?external=react",
+          "react-dom": "https://esm.sh/react-dom@18.3.1?external=react",
+          "react-dom/client": "https://esm.sh/react-dom@18.3.1/client?external=react",
+          "@react-three/fiber": "https://esm.sh/@react-three/fiber@8.17.10?external=react,react-dom,three",
+          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
         }
-        tube(groups.er, points, .052, erMat);
       }
-      for (let i=0; i<record.mitochondria; i++) {
-        const a = i/record.mitochondria*Math.PI*2 + .18, sub = new THREE.Group();
-        sub.position.set(4.05*Math.cos(a), -.15+.55*Math.sin(a*3), 2.9*Math.sin(a)); sub.rotation.y = -a+.5; sub.rotation.z=.25*Math.sin(a); groups.mitochondria.add(sub);
-        mesh(sub, sphere, material('#d8a055', { transparent: true, opacity: .48, depthWrite: false }), [0,0,0], [.77,.33,.39]);
-        const folds = [];
-        for (let j=0; j<=60; j++) { const t = j/60; folds.push(new THREE.Vector3((t-.5)*1.25, .18*Math.sin(t*Math.PI*12), .13*Math.cos(t*Math.PI*12))); }
-        tube(sub, folds, .04, material('#a26630'));
+    </script>
+  </head>
+  <body>
+    <header>
+      <small>BC-DEMO-01 · ENHANCED TESTS 2</small>
+      <h1>Cellular records explorer</h1>
+      <p>
+        Inspect invented cellular observations for the same clone and snapshot.
+        Compare structures with a parent or descendant, or explore the
+        illustrative tissue map.
+      </p>
+    </header>
+    <div id="context"></div>
+    <div class="layout">
+      <main>
+        <section class="card">
+          <div class="bar">
+            <h2>Cellular observation</h2>
+            <div class="actions">
+              <label
+                >View
+                <select id="view">
+                  <option value="cell">Cell interior</option>
+                  <option value="tissue">Tissue distribution</option>
+                </select></label
+              ><label
+                >Highlight
+                <select id="structure"></select></label
+              ><button id="focus">Focus structure</button
+              ><button id="isolate">Isolate</button
+              ><button id="reset">Reset view</button>
+            </div>
+          </div>
+          <div id="scenes"></div>
+          <div class="legend">
+            Orbit: drag · zoom: wheel · pan: right-drag · click an organelle or
+            tissue cell. Distances and cellular scales use arbitrary units.
+          </div>
+        </section>
+        <section class="card pad">
+          <h2>Annotated structural differences</h2>
+          <div id="differences"></div>
+        </section>
+      </main>
+      <aside>
+        <section class="card pad">
+          <h2>Layer controls</h2>
+          <div id="layers"></div>
+          <label class="control"
+            >Membrane opacity
+            <input
+              id="opacity"
+              type="range"
+              min="0"
+              max="60"
+              value="12" /></label
+          ><label class="control"
+            >Exploded separation
+            <input id="explode" type="range" min="0" max="100" value="0"
+          /></label>
+          <div class="row">
+            <button id="all">Show all</button
+            ><button id="compare-parent">Compare parent</button>
+          </div>
+        </section>
+        <section class="card pad">
+          <h2>Cross-section</h2>
+          <label
+            ><input id="clipping" type="checkbox" /> Enable clipping
+            plane</label
+          ><label class="control"
+            >Axis
+            <select id="axis">
+              <option>x</option>
+              <option>y</option>
+              <option>z</option>
+            </select></label
+          ><label class="control"
+            >Plane position
+            <input id="cut" type="range" min="-8" max="8" step="0.1" value="0"
+          /></label>
+          <p class="muted">
+            Cuts are uncapped. Exploded positions are for inspection, not
+            recorded spatial anatomy.
+          </p>
+        </section>
+        <section class="card pad">
+          <h2>Selected structure / provenance</h2>
+          <div id="structure-note" class="inspector"></div>
+          <p class="muted">
+            CELL records contain authored nucleus scale, mitochondrion count and
+            vesicle count. Tissue sites are fixed representative locations—not
+            measured distributions or clone abundances. Highlighted differences
+            are supplied annotations, not effects inferred from variants.
+          </p>
+          <button id="snapshot">Download scene PNG</button>
+        </section>
+      </aside>
+    </div>
+    <p id="status" role="status">Loading viewer…</p>
+    <footer>
+      Fictional demonstration data—not patient data or biological predictions.
+      Four ordered snapshots, not calibrated durations. No uncertainty displays.
+    </footer>
+    <script src="bc-demo.js"></script>
+    <script type="module">
+      import React, { useMemo, useEffect } from "react";
+      import { createRoot } from "react-dom/client";
+      import { Canvas, useThree, useFrame } from "@react-three/fiber";
+      import * as THREE from "three";
+      import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+      const h = React.createElement;
+      const structures = [
+        {
+          id: "membrane",
+          name: "Cell membrane",
+          color: "#72ac9e",
+          count: 1,
+          centre: [0, 0, 0],
+          note: "Irregular outer envelope encloses the cell. Lower opacity reveals overlapping internal structures.",
+          detail: "Boundary surface · procedural mesh",
+        },
+        {
+          id: "nucleus",
+          name: "Nucleus",
+          color: "#6e91c6",
+          count: 1,
+          centre: [-0.5, 0.45, 0],
+          note: "Central nuclear envelope with pore rings and an internal nucleolus. The purple surrounding network is a separate ER layer.",
+          detail: "Nuclear envelope + 48 pore markers + nucleolus",
+        },
+        {
+          id: "er",
+          name: "Endoplasmic reticulum",
+          color: "#ac70aa",
+          count: 24,
+          centre: [-1.7, 0.25, 1.3],
+          note: "A winding network wraps around the nucleus. Individual tubes create a distinguishable, layered interior.",
+          detail: "24 procedural tubular paths",
+        },
+        {
+          id: "mitochondria",
+          name: "Mitochondria",
+          color: "#d69147",
+          count: 12,
+          centre: [3.5, 0.2, 1.8],
+          note: "Elongated organelles distributed around the nucleus. Each has an outer shell and folded internal cristae.",
+          detail: "12 shells with internal fold geometry",
+        },
+        {
+          id: "golgi",
+          name: "Golgi apparatus",
+          color: "#d485a0",
+          count: 7,
+          centre: [2.6, 0.65, -0.5],
+          note: "Stacked curved cisternae form a distinct layered structure near the nucleus.",
+          detail: "7 curved, flattened cisternae",
+        },
+        {
+          id: "cytoskeleton",
+          name: "Cytoskeleton",
+          color: "#c3ab3e",
+          count: 36,
+          centre: [0, -0.7, 2.8],
+          note: "Long curved filaments span the cell and provide spatial context around organelles.",
+          detail: "36 deterministic filament paths",
+        },
+        {
+          id: "vesicles",
+          name: "Vesicles",
+          color: "#52a99c",
+          count: 30,
+          centre: [-3.3, 0.4, -1.3],
+          note: "Small transport compartments distributed through the cytoplasm.",
+          detail: "30 spherical compartments",
+        },
+      ];
+      const defaults = () =>
+        Object.fromEntries(structures.map((s) => [s.id, true]));
+      // Geometry is invented and deterministic. No segmented microscopy or calibrated biology.
+      function makeCell(record) {
+        const root = new THREE.Group();
+        const groups = {};
+        const material = (color, extra = {}) =>
+          new THREE.MeshStandardMaterial({
+            color,
+            roughness: 0.52,
+            metalness: 0.02,
+            side: THREE.DoubleSide,
+            ...extra,
+          });
+        const sphere = new THREE.SphereGeometry(1, 36, 24);
+        function mesh(
+          parent,
+          geometry,
+          mat,
+          position = [0, 0, 0],
+          scale = [1, 1, 1],
+        ) {
+          const object = new THREE.Mesh(geometry, mat);
+          object.position.set(...position);
+          object.scale.set(...scale);
+          object.castShadow = true;
+          object.receiveShadow = true;
+          parent.add(object);
+          return object;
+        }
+        function tube(parent, points, radius, mat) {
+          return mesh(
+            parent,
+            new THREE.TubeGeometry(
+              new THREE.CatmullRomCurve3(points),
+              72,
+              radius,
+              6,
+              false,
+            ),
+            mat,
+          );
+        }
+        structures.forEach((s) => {
+          const group = new THREE.Group();
+          group.name = s.id;
+          group.userData.structure = s.id;
+          root.add(group);
+          groups[s.id] = group;
+        });
+        const membraneGeo = new THREE.SphereGeometry(1, 100, 64);
+        const positions = membraneGeo.attributes.position;
+        for (let i = 0; i < positions.count; i++) {
+          const x = positions.getX(i),
+            y = positions.getY(i),
+            z = positions.getZ(i);
+          const angle = Math.atan2(z, x),
+            ripple =
+              1 +
+              0.07 * Math.sin(angle * 5) * (1 - y * y) +
+              0.035 * Math.cos(angle * 9 + y * 4);
+          positions.setXYZ(
+            i,
+            x * 5.9 * ripple,
+            y * 2.05 * (1 + 0.1 * Math.sin(angle * 3)),
+            z * 4.25 * ripple,
+          );
+        }
+        membraneGeo.computeVertexNormals();
+        mesh(
+          groups.membrane,
+          membraneGeo,
+          material("#72ac9e", {
+            transparent: true,
+            opacity: 0.12,
+            depthWrite: false,
+          }),
+        );
+        mesh(
+          groups.nucleus,
+          sphere,
+          material("#7194c6", { transparent: true, opacity: 0.92 }),
+          [-0.5, 0.45, 0],
+          [1.8, 1.45, 1.65],
+        );
+        mesh(
+          groups.nucleus,
+          sphere,
+          material("#506a9e"),
+          [-0.85, 0.8, 0.25],
+          [0.52, 0.44, 0.48],
+        );
+        for (let i = 0; i < 48; i++) {
+          const y = 1 - (2 * (i + 0.5)) / 48,
+            theta = i * 2.399963,
+            r = Math.sqrt(1 - y * y);
+          const normal = new THREE.Vector3(
+            r * Math.cos(theta),
+            y,
+            r * Math.sin(theta),
+          );
+          const pore = mesh(
+            groups.nucleus,
+            new THREE.TorusGeometry(0.085, 0.022, 6, 12),
+            material("#c1cce7"),
+            [-0.5 + normal.x * 1.81, 0.45 + normal.y * 1.46, normal.z * 1.66],
+          );
+          pore.quaternion.setFromUnitVectors(
+            new THREE.Vector3(0, 0, 1),
+            normal,
+          );
+        }
+        const erMat = material("#ac70aa");
+        for (let k = 0; k < 24; k++) {
+          const points = [];
+          for (let j = 0; j <= 80; j++) {
+            const t = (j / 80) * Math.PI * 1.65 + k * 0.39,
+              r = 2.05 + (k % 6) * 0.2 + 0.22 * Math.sin(t * 4 + k);
+            points.push(
+              new THREE.Vector3(
+                -0.5 + r * Math.cos(t),
+                -0.95 + Math.floor(k / 6) * 0.55 + 0.22 * Math.sin(t * 3 + k),
+                r * 0.83 * Math.sin(t),
+              ),
+            );
+          }
+          tube(groups.er, points, 0.052, erMat);
+        }
+        for (let i = 0; i < record.mitochondria; i++) {
+          const a = (i / record.mitochondria) * Math.PI * 2 + 0.18,
+            sub = new THREE.Group();
+          sub.position.set(
+            4.05 * Math.cos(a),
+            -0.15 + 0.55 * Math.sin(a * 3),
+            2.9 * Math.sin(a),
+          );
+          sub.rotation.y = -a + 0.5;
+          sub.rotation.z = 0.25 * Math.sin(a);
+          groups.mitochondria.add(sub);
+          mesh(
+            sub,
+            sphere,
+            material("#d8a055", {
+              transparent: true,
+              opacity: 0.48,
+              depthWrite: false,
+            }),
+            [0, 0, 0],
+            [0.77, 0.33, 0.39],
+          );
+          const folds = [];
+          for (let j = 0; j <= 60; j++) {
+            const t = j / 60;
+            folds.push(
+              new THREE.Vector3(
+                (t - 0.5) * 1.25,
+                0.18 * Math.sin(t * Math.PI * 12),
+                0.13 * Math.cos(t * Math.PI * 12),
+              ),
+            );
+          }
+          tube(sub, folds, 0.04, material("#a26630"));
+        }
+        const golgiMat = material("#d485a0");
+        for (let k = 0; k < 7; k++) {
+          const points = [];
+          for (let j = 0; j <= 36; j++) {
+            const t = (j / 36) * Math.PI * 1.3 - 0.65 * Math.PI;
+            points.push(
+              new THREE.Vector3(
+                2.55 + 0.62 * Math.cos(t),
+                -0.5 + k * 0.19,
+                -0.5 + 1.05 * Math.sin(t),
+              ),
+            );
+          }
+          const object = tube(groups.golgi, points, 0.16, golgiMat);
+          object.scale.y = 0.55;
+        }
+        const cytoMat = material("#c3ab3e");
+        for (let k = 0; k < 36; k++) {
+          const a = (k / 36) * Math.PI * 2,
+            points = [];
+          for (let j = 0; j <= 26; j++) {
+            const t = j / 26,
+              theta = a + (t - 0.5) * 1.1;
+            const r = 1.4 + t * 3.8;
+            points.push(
+              new THREE.Vector3(
+                r * Math.cos(theta),
+                -1.25 + 0.42 * Math.sin(t * 5 + k),
+                r * 0.69 * Math.sin(theta),
+              ),
+            );
+          }
+          tube(groups.cytoskeleton, points, 0.028, cytoMat);
+        }
+        const vesicleMat = material("#52a99c");
+        for (let k = 0; k < record.vesicles; k++) {
+          const a = k * 2.39996,
+            r = 2.6 + (k % 5) * 0.39,
+            size = 0.09 + (k % 4) * 0.028;
+          mesh(
+            groups.vesicles,
+            sphere,
+            vesicleMat,
+            [r * Math.cos(a), -0.65 + (k % 5) * 0.32, r * 0.69 * Math.sin(a)],
+            [size, size, size],
+          );
+        }
+        groups.nucleus.scale.setScalar(record.nucleus);
+        return { root, groups };
       }
-      const golgiMat = material('#d485a0');
-      for(let k=0;k<7;k++) {
-        const points=[];
-        for(let j=0;j<=36;j++) { const t=j/36*Math.PI*1.3-.65*Math.PI; points.push(new THREE.Vector3(2.55+.62*Math.cos(t), -.5+k*.19, -.5+1.05*Math.sin(t))); }
-        const object=tube(groups.golgi,points,.16,golgiMat); object.scale.y=.55;
-      }
-      const cytoMat=material('#c3ab3e');
-      for(let k=0;k<36;k++) {
-        const a=k/36*Math.PI*2, points=[];
-        for(let j=0;j<=26;j++) { const t=j/26, theta=a+(t-.5)*1.1; const r=1.4+t*3.8; points.push(new THREE.Vector3(r*Math.cos(theta), -1.25+.42*Math.sin(t*5+k), r*.69*Math.sin(theta))); }
-        tube(groups.cytoskeleton,points,.028,cytoMat);
-      }
-      const vesicleMat=material('#52a99c');
-      for(let k=0;k<record.vesicles;k++) {
-        const a=k*2.39996, r=2.6+(k%5)*.39, size=.09+(k%4)*.028;
-        mesh(groups.vesicles,sphere,vesicleMat,[r*Math.cos(a),-.65+(k%5)*.32,r*.69*Math.sin(a)],[size,size,size]);
-      }
-      groups.nucleus.scale.setScalar(record.nucleus); return { root, groups };
-    }
 
-BC.bind();let state=BC.state,selected='nucleus',visible=defaults(),reset=0,focus=0;
-const $=id=>document.getElementById(id),root=createRoot($('scenes'));
-$('structure').innerHTML=structures.map(s=>'<option value="'+s.id+'">'+s.name+'</option>').join('');$('structure').value=selected;
-$('layers').innerHTML=structures.map(s=>'<label class="control"><input type="checkbox" data-layer="'+s.id+'" checked> <i class="dot" style="background:'+s.color+'"></i>'+s.name+'</label>').join('');
-function Navigation({stamp,focused,tissue}){const{camera,gl}=useThree(),orbit=useMemo(()=>new OrbitControls(camera,gl.domElement),[camera,gl]);useEffect(()=>{orbit.enableDamping=true;orbit.minDistance=4;orbit.maxDistance=tissue?180:35;return()=>orbit.dispose();},[orbit,tissue]);useEffect(()=>{camera.position.set(...(tissue?[70,90,110]:[11,9,13]));orbit.target.set(...(tissue?[48,0,42]:[0,0,0]));orbit.update();},[stamp,tissue,orbit,camera]);useEffect(()=>{if(!focused||tissue)return;const p=structures.find(s=>s.id===selected).centre;orbit.target.set(...p);camera.position.set(p[0]+6,p[1]+4,p[2]+7);orbit.update();},[focused,tissue,orbit,camera]);useFrame(()=>orbit.update());return null;}
-function Model({record}){const {root,groups}=useMemo(()=>makeCell(record),[record.id]);const plane=useMemo(()=>new THREE.Plane(),[]);const clipped=$('clipping').checked;useEffect(()=>{const axis=$('axis').value;plane.normal.set(axis==='x'?-1:0,axis==='y'?-1:0,axis==='z'?-1:0);plane.constant=+$('cut').value;structures.forEach(s=>{const group=groups[s.id];group.visible=visible[s.id];group.position.copy(new THREE.Vector3(...s.centre).multiplyScalar(+$('explode').value/140));group.traverse(o=>{if(!o.isMesh)return;o.material.clippingPlanes=clipped?[plane]:[];o.material.emissive.set(s.id===selected?'#5b3923':'#000000');o.material.emissiveIntensity=.32;if(s.id==='membrane')o.material.opacity=+$('opacity').value/100;});});});useEffect(()=>()=>{const geometries=new Set(),materials=new Set();root.traverse(o=>{if(o.isMesh){geometries.add(o.geometry);materials.add(o.material);}});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());},[root]);return h('primitive',{object:root,onClick:e=>{if(e.delta>5||clipped&&plane.distanceToPoint(e.point)<0)return;let o=e.object;while(o&&!o.userData.structure)o=o.parent;if(!o)return;e.stopPropagation();selected=o.userData.structure;$('structure').value=selected;render();}});}
-function Tissue(){const records=BC.tissue.filter(r=>r.observation===state.observation);return h(React.Fragment,null,...records.map(r=>{const c=BC.clone(r.clone);return h('group',{key:r.id,position:[r.x-5,r.z,r.y-5],onClick:e=>{e.stopPropagation();BC.set({clone:r.clone});}},h('mesh',{scale:[3.1,.9,2.5]},h('sphereGeometry',{args:[1,18,12]}),h('meshStandardMaterial',{color:c.color,transparent:true,opacity:r.clone===state.clone?.9:.45})),h('mesh',{position:[0,.7,0],scale:[.9,.6,.8]},h('sphereGeometry',{args:[1,12,8]}),h('meshStandardMaterial',{color:r.clone===state.clone?'#f3d899':'#dce3ec'})));}));}
-function Scene({record,tissue}){return h(Canvas,{dpr:[1,1.4],camera:{position:tissue?[70,90,110]:[11,9,13],fov:39,near:.1,far:400},gl:{antialias:true,localClippingEnabled:true,preserveDrawingBuffer:true}},h('color',{attach:'background',args:['#f7fafb']}),h(Navigation,{stamp:reset,focused:focus,tissue}),h('hemisphereLight',{args:['#ffffff','#b1b7c3',2.2]}),h('directionalLight',{position:[7,18,9],intensity:3}),h('directionalLight',{position:[-8,4,-4],intensity:1.3}),tissue?h(Tissue):h(Model,{record}),h('gridHelper',{args:tissue?[110,22,'#bacbd0','#e2ebed']:[16,16,'#bacbd0','#e2ebed'],position:tissue?[48,-1.1,42]:[0,-2.3,0]}));}
-function panel(id){const record=BC.cell(id,state.observation);return h('section',{className:'card',key:id},h('div',{className:'bar'},h('strong',{style:{color:BC.clone(id).color}},id+' · T'+state.observation),record?h('small',null,record.id):null),record?h('div',{className:'viewer'},h(Scene,{record,tissue:false})):h('div',{className:'missing'},'No cellular record. First appearance: T'+BC.clone(id).birth));}
-function render(){const a=BC.cell(state.clone,state.observation),b=state.compare?BC.cell(state.compare,state.observation):null,tissue=$('view').value==='tissue';root.render(tissue?h('div',{className:'viewer',style:{height:600}},h(Scene,{tissue:true})):h('div',{className:state.compare?'grid2':''},panel(state.clone),state.compare?panel(state.compare):null));
- $('structure-note').textContent=structures.find(s=>s.id===selected).name+' · '+structures.find(s=>s.id===selected).note;
- $('differences').innerHTML=a?'<div class="scroll"><table><thead><tr><th>Recorded feature</th><th>'+state.clone+'</th><th>'+(state.compare||'Comparison not selected')+'</th><th>Difference</th></tr></thead><tbody>'+[['Nucleus scale','nucleus'],['Mitochondria','mitochondria'],['Vesicles','vesicles']].map(([name,key])=>'<tr><td>'+name+'</td><td>'+a[key]+'</td><td>'+(b?b[key]:'—')+'</td><td>'+(b?(a[key]-b[key]).toFixed(key==='nucleus'?2:0):'—')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="missing">No selected cellular record at T'+state.observation+'.</div>';
- $('differences').querySelectorAll('tbody tr').forEach((row,i)=>{const cell=row.firstElementChild,button=document.createElement('button');button.textContent=cell.textContent;button.title='Highlight this annotated structure in both cellular models';button.onclick=()=>{selected=['nucleus','mitochondria','vesicles'][i];$('structure').value=selected;focus++;render();};cell.replaceChildren(button);});
- $('status').textContent='Ready · React Three Fiber · '+(tissue?'fixed tissue sites':'record-specific organelle models')+' · T'+state.observation;
-}
-['view','structure','opacity','explode','clipping','axis','cut'].forEach(id=>$(id).addEventListener('input',()=>{selected=$('structure').value;render();}));document.querySelectorAll('[data-layer]').forEach(c=>c.onchange=()=>{visible[c.dataset.layer]=c.checked;render();});$('focus').onclick=()=>{focus++;render();};$('isolate').onclick=()=>{visible=Object.fromEntries(structures.map(s=>[s.id,s.id===selected]));document.querySelectorAll('[data-layer]').forEach(c=>c.checked=visible[c.dataset.layer]);render();};$('all').onclick=()=>{visible=defaults();document.querySelectorAll('[data-layer]').forEach(c=>c.checked=true);render();};$('reset').onclick=()=>{reset++;focus=0;$('explode').value=0;$('opacity').value=12;$('clipping').checked=false;$('all').click();};$('compare-parent').onclick=()=>BC.set({compare:BC.clone(state.clone).parent});$('snapshot').onclick=()=>{const canvas=$('scenes').querySelector('canvas');if(!canvas)return;const a=document.createElement('a');a.href=canvas.toDataURL('image/png');a.download='BC-DEMO-01-cell.png';a.click();};BC.subscribe(s=>{state=s;render();});
-</script></body></html>
+      BC.bind();
+      let state = BC.state,
+        selected = "nucleus",
+        visible = defaults(),
+        reset = 0,
+        focus = 0;
+      const $ = (id) => document.getElementById(id),
+        root = createRoot($("scenes"));
+      $("structure").innerHTML = structures
+        .map((s) => '<option value="' + s.id + '">' + s.name + "</option>")
+        .join("");
+      $("structure").value = selected;
+      $("layers").innerHTML = structures
+        .map(
+          (s) =>
+            '<label class="control"><input type="checkbox" data-layer="' +
+            s.id +
+            '" checked> <i class="dot" style="background:' +
+            s.color +
+            '"></i>' +
+            s.name +
+            "</label>",
+        )
+        .join("");
+      function Navigation({ stamp, focused, tissue }) {
+        const { camera, gl } = useThree(),
+          orbit = useMemo(
+            () => new OrbitControls(camera, gl.domElement),
+            [camera, gl],
+          );
+        useEffect(() => {
+          orbit.enableDamping = true;
+          orbit.minDistance = 4;
+          orbit.maxDistance = tissue ? 180 : 35;
+          return () => orbit.dispose();
+        }, [orbit, tissue]);
+        useEffect(() => {
+          camera.position.set(...(tissue ? [70, 90, 110] : [11, 9, 13]));
+          orbit.target.set(...(tissue ? [48, 0, 42] : [0, 0, 0]));
+          orbit.update();
+        }, [stamp, tissue, orbit, camera]);
+        useEffect(() => {
+          if (!focused || tissue) return;
+          const p = structures.find((s) => s.id === selected).centre;
+          orbit.target.set(...p);
+          camera.position.set(p[0] + 6, p[1] + 4, p[2] + 7);
+          orbit.update();
+        }, [focused, tissue, orbit, camera]);
+        useFrame(() => orbit.update());
+        return null;
+      }
+      function Model({ record }) {
+        const { root, groups } = useMemo(() => makeCell(record), [record.id]);
+        const plane = useMemo(() => new THREE.Plane(), []);
+        const clipped = $("clipping").checked;
+        useEffect(() => {
+          const axis = $("axis").value;
+          plane.normal.set(
+            axis === "x" ? -1 : 0,
+            axis === "y" ? -1 : 0,
+            axis === "z" ? -1 : 0,
+          );
+          plane.constant = +$("cut").value;
+          structures.forEach((s) => {
+            const group = groups[s.id];
+            group.visible = visible[s.id];
+            group.position.copy(
+              new THREE.Vector3(...s.centre).multiplyScalar(
+                +$("explode").value / 140,
+              ),
+            );
+            group.traverse((o) => {
+              if (!o.isMesh) return;
+              o.material.clippingPlanes = clipped ? [plane] : [];
+              o.material.emissive.set(
+                s.id === selected ? "#5b3923" : "#000000",
+              );
+              o.material.emissiveIntensity = 0.32;
+              if (s.id === "membrane")
+                o.material.opacity = +$("opacity").value / 100;
+            });
+          });
+        });
+        useEffect(
+          () => () => {
+            const geometries = new Set(),
+              materials = new Set();
+            root.traverse((o) => {
+              if (o.isMesh) {
+                geometries.add(o.geometry);
+                materials.add(o.material);
+              }
+            });
+            geometries.forEach((g) => g.dispose());
+            materials.forEach((m) => m.dispose());
+          },
+          [root],
+        );
+        return h("primitive", {
+          object: root,
+          onClick: (e) => {
+            if (e.delta > 5 || (clipped && plane.distanceToPoint(e.point) < 0))
+              return;
+            let o = e.object;
+            while (o && !o.userData.structure) o = o.parent;
+            if (!o) return;
+            e.stopPropagation();
+            selected = o.userData.structure;
+            $("structure").value = selected;
+            render();
+          },
+        });
+      }
+      function Tissue() {
+        const records = BC.tissue.filter(
+          (r) => r.observation === state.observation,
+        );
+        return h(
+          React.Fragment,
+          null,
+          ...records.map((r) => {
+            const c = BC.clone(r.clone);
+            return h(
+              "group",
+              {
+                key: r.id,
+                position: [r.x - 5, r.z, r.y - 5],
+                onClick: (e) => {
+                  e.stopPropagation();
+                  BC.set({ clone: r.clone });
+                },
+              },
+              h(
+                "mesh",
+                { scale: [3.1, 0.9, 2.5] },
+                h("sphereGeometry", { args: [1, 18, 12] }),
+                h("meshStandardMaterial", {
+                  color: c.color,
+                  transparent: true,
+                  opacity: r.clone === state.clone ? 0.9 : 0.45,
+                }),
+              ),
+              h(
+                "mesh",
+                { position: [0, 0.7, 0], scale: [0.9, 0.6, 0.8] },
+                h("sphereGeometry", { args: [1, 12, 8] }),
+                h("meshStandardMaterial", {
+                  color: r.clone === state.clone ? "#f3d899" : "#dce3ec",
+                }),
+              ),
+            );
+          }),
+        );
+      }
+      function Scene({ record, tissue }) {
+        return h(
+          Canvas,
+          {
+            dpr: [1, 1.4],
+            camera: {
+              position: tissue ? [70, 90, 110] : [11, 9, 13],
+              fov: 39,
+              near: 0.1,
+              far: 400,
+            },
+            gl: {
+              antialias: true,
+              localClippingEnabled: true,
+              preserveDrawingBuffer: true,
+            },
+          },
+          h("color", { attach: "background", args: ["#f7fafb"] }),
+          h(Navigation, { stamp: reset, focused: focus, tissue }),
+          h("hemisphereLight", { args: ["#ffffff", "#b1b7c3", 2.2] }),
+          h("directionalLight", { position: [7, 18, 9], intensity: 3 }),
+          h("directionalLight", { position: [-8, 4, -4], intensity: 1.3 }),
+          tissue ? h(Tissue) : h(Model, { record }),
+          h("gridHelper", {
+            args: tissue
+              ? [110, 22, "#bacbd0", "#e2ebed"]
+              : [16, 16, "#bacbd0", "#e2ebed"],
+            position: tissue ? [48, -1.1, 42] : [0, -2.3, 0],
+          }),
+        );
+      }
+      function panel(id) {
+        const record = BC.cell(id, state.observation);
+        return h(
+          "section",
+          { className: "card", key: id },
+          h(
+            "div",
+            { className: "bar" },
+            h(
+              "strong",
+              { style: { color: BC.clone(id).color } },
+              id + " · T" + state.observation,
+            ),
+            record ? h("small", null, record.id) : null,
+          ),
+          record
+            ? h(
+                "div",
+                { className: "viewer" },
+                h(Scene, { record, tissue: false }),
+              )
+            : h(
+                "div",
+                { className: "missing" },
+                "No cellular record. First appearance: T" + BC.clone(id).birth,
+              ),
+        );
+      }
+      function render() {
+        const a = BC.cell(state.clone, state.observation),
+          b = state.compare ? BC.cell(state.compare, state.observation) : null,
+          tissue = $("view").value === "tissue";
+        root.render(
+          tissue
+            ? h(
+                "div",
+                { className: "viewer", style: { height: 600 } },
+                h(Scene, { tissue: true }),
+              )
+            : h(
+                "div",
+                { className: state.compare ? "grid2" : "" },
+                panel(state.clone),
+                state.compare ? panel(state.compare) : null,
+              ),
+        );
+        $("structure-note").textContent =
+          structures.find((s) => s.id === selected).name +
+          " · " +
+          structures.find((s) => s.id === selected).note;
+        $("differences").innerHTML = a
+          ? '<div class="scroll"><table><thead><tr><th>Recorded feature</th><th>' +
+            state.clone +
+            "</th><th>" +
+            (state.compare || "Comparison not selected") +
+            "</th><th>Difference</th></tr></thead><tbody>" +
+            [
+              ["Nucleus scale", "nucleus"],
+              ["Mitochondria", "mitochondria"],
+              ["Vesicles", "vesicles"],
+            ]
+              .map(
+                ([name, key]) =>
+                  "<tr><td>" +
+                  name +
+                  "</td><td>" +
+                  a[key] +
+                  "</td><td>" +
+                  (b ? b[key] : "—") +
+                  "</td><td>" +
+                  (b
+                    ? (a[key] - b[key]).toFixed(key === "nucleus" ? 2 : 0)
+                    : "—") +
+                  "</td></tr>",
+              )
+              .join("") +
+            "</tbody></table></div>"
+          : '<div class="missing">No selected cellular record at T' +
+            state.observation +
+            ".</div>";
+        $("differences")
+          .querySelectorAll("tbody tr")
+          .forEach((row, i) => {
+            const cell = row.firstElementChild,
+              button = document.createElement("button");
+            button.textContent = cell.textContent;
+            button.title =
+              "Highlight this annotated structure in both cellular models";
+            button.onclick = () => {
+              selected = ["nucleus", "mitochondria", "vesicles"][i];
+              $("structure").value = selected;
+              focus++;
+              render();
+            };
+            cell.replaceChildren(button);
+          });
+        $("status").textContent =
+          "Ready · React Three Fiber · " +
+          (tissue ? "fixed tissue sites" : "record-specific organelle models") +
+          " · T" +
+          state.observation;
+      }
+      [
+        "view",
+        "structure",
+        "opacity",
+        "explode",
+        "clipping",
+        "axis",
+        "cut",
+      ].forEach((id) =>
+        $(id).addEventListener("input", () => {
+          selected = $("structure").value;
+          render();
+        }),
+      );
+      document.querySelectorAll("[data-layer]").forEach(
+        (c) =>
+          (c.onchange = () => {
+            visible[c.dataset.layer] = c.checked;
+            render();
+          }),
+      );
+      $("focus").onclick = () => {
+        focus++;
+        render();
+      };
+      $("isolate").onclick = () => {
+        visible = Object.fromEntries(
+          structures.map((s) => [s.id, s.id === selected]),
+        );
+        document
+          .querySelectorAll("[data-layer]")
+          .forEach((c) => (c.checked = visible[c.dataset.layer]));
+        render();
+      };
+      $("all").onclick = () => {
+        visible = defaults();
+        document
+          .querySelectorAll("[data-layer]")
+          .forEach((c) => (c.checked = true));
+        render();
+      };
+      $("reset").onclick = () => {
+        reset++;
+        focus = 0;
+        $("explode").value = 0;
+        $("opacity").value = 12;
+        $("clipping").checked = false;
+        $("all").click();
+      };
+      $("compare-parent").onclick = () =>
+        BC.set({ compare: BC.clone(state.clone).parent });
+      $("snapshot").onclick = () => {
+        const canvas = $("scenes").querySelector("canvas");
+        if (!canvas) return;
+        const a = document.createElement("a");
+        a.href = canvas.toDataURL("image/png");
+        a.download = "BC-DEMO-01-cell.png";
+        a.click();
+      };
+      BC.subscribe((s) => {
+        state = s;
+        render();
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>BioScale · Population ancestry explorer</title>
+    <link rel="stylesheet" href="bc-demo.css" />
+    <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  </head>
+  <body>
+    <header>
+      <small>BC-DEMO-01 · ENHANCED TESTS 2</small>
+      <h1>Population ancestry explorer</h1>
+      <p>
+        Reveal the supplied clonal histories snapshot by snapshot. Compare
+        authored histories while keeping exclusive clone abundance distinct from
+        inclusive lineage abundance.
+      </p>
+    </header>
+    <div id="context"></div>
+    <div class="layout">
+      <main>
+        <section class="card">
+          <div class="bar">
+            <h2>Ancestry-preserving Müller history</h2>
+            <div class="actions">
+              <label
+                >Scale
+                <select id="mode">
+                  <option value="relative">Relative proportion</option>
+                  <option value="absolute">Absolute illustrative counts</option>
+                </select></label
+              ><label
+                ><input id="compare-history" type="checkbox" /> Compare authored
+                histories</label
+              ><label
+                ><input id="progressive" type="checkbox" checked /> Hide future
+                snapshots</label
+              ><label
+                ><input id="events" type="checkbox" checked /> Event
+                markers</label
+              >
+            </div>
+          </div>
+          <div id="plots"></div>
+          <div class="legend" id="legend"></div>
+          <p class="muted" style="padding: 0 18px">
+            Visible parent colour is its exclusive abundance; the enclosing
+            envelope includes its descendants. Straight connections between
+            T0–T3 are visual interpolation, not additional recorded
+            observations.
+          </p>
+        </section>
+        <section class="card pad">
+          <h2>Snapshot populations</h2>
+          <div id="snapshot" class="scroll"></div>
+        </section>
+      </main>
+      <aside>
+        <section class="card pad">
+          <h2>Selection / ancestry</h2>
+          <div id="inspector" class="inspector"></div>
+          <div id="ancestry" class="inspector" style="margin-top: 12px"></div>
+        </section>
+        <section class="card pad">
+          <h2>Recorded illustrative events</h2>
+          <div id="event-list"></div>
+          <p class="muted">
+            These annotations describe authored first appearances. They are not
+            inferred mutation dates, measured growth events or reconstructed
+            evolutionary timing.
+          </p>
+        </section>
+        <section class="card pad">
+          <h2>History comparison</h2>
+          <p class="muted">
+            Baseline is shared with the other modules. Alternate is a separate
+            invented population history with the same parent topology—not an
+            environmental prediction. Both panels use the same observation and
+            axis scale.
+          </p>
+          <button id="csv">Download all count records CSV</button
+          ><button id="svg" style="margin-top: 8px">
+            Download current plot SVG
+          </button>
+        </section>
+      </aside>
+    </div>
+    <p id="status" role="status">Loading viewer…</p>
+    <footer>
+      Fictional demonstration data—not patient data or biological predictions.
+      Four ordered snapshots, not calibrated durations. No uncertainty displays.
+    </footer>
+    <script src="bc-demo.js"></script>
+    <script>
+      BC.bind();
+      const $ = (id) => document.getElementById(id);
+      let state = BC.state;
+      function layout(history, relative) {
+        const series = new Map(BC.clones.map((c) => [c.id, []]));
+        history.forEach((row, t) => {
+          const own = Object.fromEntries(
+              BC.clones.map((c, i) => [c.id, row[i]]),
+            ),
+            inclusive = {};
+          function sum(id) {
+            return (inclusive[id] =
+              own[id] +
+              BC.clones
+                .filter((c) => c.parent === id)
+                .reduce((v, c) => v + sum(c.id), 0));
+          }
+          sum("BC-00");
+          const scale = relative ? 100 / inclusive["BC-00"] : 1;
+          function place(id, lower) {
+            series
+              .get(id)
+              .push({
+                t,
+                lower,
+                upper: lower + inclusive[id] * scale,
+                own: own[id] * scale,
+                inclusive: inclusive[id] * scale,
+              });
+            let next = lower + (own[id] * scale) / 2;
+            BC.clones
+              .filter((c) => c.parent === id)
+              .forEach((c) => {
+                place(c.id, next);
+                next += inclusive[c.id] * scale;
+              });
+          }
+          place("BC-00", 0);
+          BC.clones.forEach((c) => {
+            const v = series.get(c.id)[t];
+            if (v.own < 0 || v.upper < v.lower)
+              throw Error("Invalid count record");
+            if (c.parent) {
+              const p = series.get(c.parent)[t];
+              if (v.lower < p.lower - 1e-8 || v.upper > p.upper + 1e-8)
+                throw Error("Invalid lineage containment");
+            }
+          });
+        });
+        return series;
+      }
+      function drawPlot(host, history, title) {
+        const relative = $("mode").value === "relative",
+          series = layout(history, relative),
+          end = $("progressive").checked ? state.observation : 3,
+          w = 900,
+          height = 440,
+          m = { l: 65, r: 30, t: 45, b: 55 },
+          max = relative
+            ? 100
+            : Math.max(
+                ...Object.values(BC.histories)
+                  .flat()
+                  .map((row) => d3.sum(row)),
+              ) * 1.05,
+          x = d3
+            .scaleLinear()
+            .domain([0, 3])
+            .range([m.l, w - m.r]),
+          y = d3
+            .scaleLinear()
+            .domain([0, max])
+            .range([height - m.b, m.t]),
+          svg = d3
+            .select(host)
+            .append("svg")
+            .attr("class", "responsive")
+            .attr("viewBox", "0 0 " + w + " " + height)
+            .attr("role", "img")
+            .attr("aria-label", title + " population ancestry history");
+        svg
+          .append("text")
+          .attr("x", m.l)
+          .attr("y", 22)
+          .attr("font-size", 13)
+          .attr("fill", "#355f68")
+          .text(title + " · through T" + end);
+        svg
+          .append("g")
+          .attr("transform", "translate(0," + (height - m.b) + ")")
+          .call(
+            d3
+              .axisBottom(x)
+              .tickValues([0, 1, 2, 3])
+              .tickFormat((t) => "T" + t),
+          );
+        svg
+          .append("g")
+          .attr("transform", "translate(" + m.l + ",0)")
+          .call(
+            d3
+              .axisLeft(y)
+              .ticks(5)
+              .tickFormat((v) => (relative ? v + "%" : v)),
+          );
+        const emphasis = new Set(
+            [state.clone, state.compare]
+              .filter(Boolean)
+              .flatMap((id) =>
+                [...BC.path(id), ...BC.descendants(id)].map((c) => c.id),
+              ),
+          ),
+          area = d3
+            .area()
+            .x((d) => x(d.t))
+            .y0((d) => y(d.lower))
+            .y1((d) => y(d.upper))
+            .curve(d3.curveLinear);
+        BC.clones.forEach((c) => {
+          const points = series.get(c.id).filter((v) => v.t <= end);
+          svg
+            .append("path")
+            .attr("data-clone", c.id)
+            .attr("d", area(points))
+            .attr("fill", c.color)
+            .attr("opacity", emphasis.has(c.id) ? 1 : 0.22)
+            .attr("stroke", c.id === state.clone ? "#193e48" : "white")
+            .attr("stroke-width", c.id === state.clone ? 2 : 1)
+            .attr("tabindex", 0)
+            .attr("role", "button")
+            .attr("aria-label", "Inspect " + c.id)
+            .style("cursor", "pointer")
+            .on("click", () => BC.set({ clone: c.id }))
+            .on("keydown", (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                BC.set({ clone: c.id });
+              }
+            })
+            .append("title")
+            .text(c.id + " · parent " + (c.parent || "none"));
+        });
+        svg
+          .append("line")
+          .attr("x1", x(state.observation))
+          .attr("x2", x(state.observation))
+          .attr("y1", m.t)
+          .attr("y2", height - m.b)
+          .attr("stroke", "#234e57")
+          .attr("stroke-dasharray", "4 4");
+        if ($("events").checked)
+          BC.clones
+            .filter((c) => c.birth <= end)
+            .forEach((c, i) => {
+              svg
+                .append("line")
+                .attr("x1", x(c.birth))
+                .attr("x2", x(c.birth))
+                .attr("y1", m.t)
+                .attr("y2", height - m.b)
+                .attr("stroke", c.color)
+                .attr("opacity", 0.4)
+                .attr("stroke-dasharray", "2 4");
+              svg
+                .append("text")
+                .attr("x", x(c.birth) + 5)
+                .attr("y", m.t + 15 + (i % 2) * 16)
+                .attr("font-size", 10)
+                .attr("fill", "#47666e")
+                .text(c.id + " first record");
+            });
+        return series;
+      }
+      function render(s) {
+        state = s;
+        $("plots").className = $("compare-history").checked ? "grid2" : "";
+        $("plots").replaceChildren();
+        const first = document.createElement("div");
+        $("plots").append(first);
+        const series = drawPlot(
+          first,
+          BC.histories.baseline,
+          "Shared baseline",
+        );
+        if ($("compare-history").checked) {
+          const second = document.createElement("div");
+          $("plots").append(second);
+          drawPlot(second, BC.histories.alternate, "Alternate illustration");
+        }
+        const row = BC.histories.baseline[s.observation],
+          total = d3.sum(row),
+          v = series.get(s.clone)[s.observation];
+        $("inspector").innerHTML =
+          '<b style="color:' +
+          BC.clone(s.clone).color +
+          '">' +
+          s.clone +
+          " · T" +
+          s.observation +
+          "</b>" +
+          (BC.available(s.clone, s.observation)
+            ? "<p>Own count: " +
+              row[BC.clones.indexOf(BC.clone(s.clone))] +
+              "<br>Own share: " +
+              (
+                (100 * row[BC.clones.indexOf(BC.clone(s.clone))]) /
+                total
+              ).toFixed(1) +
+              "%<br>Inclusive lineage: " +
+              v.inclusive.toFixed(1) +
+              ($("mode").value === "relative" ? "%" : " counts") +
+              "</p>"
+            : '<div class="missing">No record before T' +
+              BC.clone(s.clone).birth +
+              ".</div>");
+        $("ancestry").textContent =
+          BC.path(s.clone)
+            .map((c) => c.id)
+            .join(" → ") + (s.compare ? " · comparing " + s.compare : "");
+        $("snapshot").innerHTML =
+          "<table><thead><tr><th>Clone</th><th>Exclusive count</th><th>Exclusive share</th><th>Inclusive count</th></tr></thead><tbody>" +
+          BC.clones
+            .map(
+              (c, i) =>
+                '<tr class="' +
+                (c.id === s.clone ? "selected" : "") +
+                '"><td><button data-pick="' +
+                c.id +
+                '"><i class="dot" style="background:' +
+                c.color +
+                '"></i>' +
+                c.id +
+                "</button></td><td>" +
+                row[i] +
+                "</td><td>" +
+                ((100 * row[i]) / total).toFixed(1) +
+                "%</td><td>" +
+                BC.descendants(c.id).reduce(
+                  (sum, x) => sum + row[BC.clones.indexOf(x)],
+                  0,
+                ) +
+                "</td></tr>",
+            )
+            .join("") +
+          "</tbody></table>";
+        $("legend").innerHTML = BC.clones
+          .map(
+            (c) =>
+              '<button data-pick="' +
+              c.id +
+              '"><i class="dot" style="background:' +
+              c.color +
+              '"></i>' +
+              c.id +
+              "</button>",
+          )
+          .join("");
+        document
+          .querySelectorAll("[data-pick]")
+          .forEach(
+            (b) => (b.onclick = () => BC.set({ clone: b.dataset.pick })),
+          );
+        $("event-list").innerHTML = BC.clones
+          .filter((c) => c.birth <= s.observation)
+          .map(
+            (c) =>
+              '<div class="chip" style="--clone:' +
+              c.color +
+              '"><b>T' +
+              c.birth +
+              " · " +
+              c.id +
+              '</b><p class="small">' +
+              (c.parent
+                ? "First descendant record of " + c.parent
+                : "Founder record established") +
+              '</p><button data-event="' +
+              c.id +
+              '">Inspect event</button></div>',
+          )
+          .join("");
+        document
+          .querySelectorAll("[data-event]")
+          .forEach(
+            (b) =>
+              (b.onclick = () =>
+                BC.set({
+                  clone: b.dataset.event,
+                  observation: BC.clone(b.dataset.event).birth,
+                })),
+          );
+        $("status").textContent =
+          "Ready · nested D3 histories · 4 snapshots · lineage containment checked";
+      }
+      ["mode", "compare-history", "progressive", "events"].forEach(
+        (id) => ($(id).onchange = () => render(BC.state)),
+      );
+      $("csv").onclick = () => {
+        const rows = [
+          "# INVENTED BC-DEMO-01 COUNTS; NOT MEASURED CELL COUNTS",
+          "history,observation,clone,parent,exclusive_count",
+        ];
+        Object.entries(BC.histories).forEach(([name, h]) =>
+          h.forEach((row, t) =>
+            BC.clones.forEach((c, i) =>
+              rows.push(
+                [name, "T" + t, c.id, c.parent || "", row[i]].join(","),
+              ),
+            ),
+          ),
+        );
+        BC.download("BC-DEMO-01-counts.csv", rows.join("\n"), "text/csv");
+      };
+      $("svg").onclick = () => {
+        const svg = $("plots").querySelector("svg").cloneNode(true);
+        svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+        BC.download(
+          "BC-DEMO-01-population.svg",
+          new XMLSerializer().serializeToString(svg),
+          "image/svg+xml",
+        );
+      };
+      BC.subscribe(render);
+    </script>
+  </body>
+</html>

@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>BioScale · BC-DEMO-01 clonal history</title>
+    <link rel="stylesheet" href="Enhanced%20tests%202/bc-demo.css" />
+    <style>
+      header {
+        padding: 19px 24px;
+      }
+      header h1 {
+        font-size: 26px;
+      }
+      #tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 7px;
+        padding: 12px 20px;
+        background: white;
+        border-bottom: 1px solid #d5e1e4;
+      }
+      [role="tab"] {
+        font-size: 12px;
+        background: #f4f8f7;
+      }
+      [role="tab"][aria-selected="true"] {
+        background: #168a78;
+        border-color: #168a78;
+        color: white;
+      }
+      .app-toolbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        padding: 10px 22px;
+        border-bottom: 1px solid #d5e1e4;
+        background: #f7fafa;
+      }
+      .app-toolbar .actions {
+        font-size: 12px;
+      }
+      #current {
+        font-size: 12px;
+        font-weight: 600;
+      }
+      #frame-status {
+        font-size: 11px;
+        color: #71878e;
+        margin-top: 4px;
+      }
+      #stage {
+        height: max(860px, calc(100dvh - 335px));
+        position: relative;
+      }
+      .app-view {
+        position: absolute;
+        inset: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      .app-view.active {
+        visibility: visible;
+        pointer-events: auto;
+      }
+      iframe {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        background: #edf2f2;
+      }
+      #panel-home {
+        overflow: auto;
+      }
+      .home-content {
+        max-width: 1400px;
+        margin: auto;
+        padding: 24px;
+      }
+      .intro {
+        display: grid;
+        grid-template-columns: 1.2fr 1fr;
+        gap: 18px;
+      }
+      .intro h2 {
+        font-size: 23px;
+        margin: 0 0 12px;
+      }
+      .intro p {
+        margin: 9px 0;
+        font-size: 13px;
+      }
+      .identity {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        font-size: 12px;
+      }
+      .identity dt {
+        color: #748b92;
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.8px;
+        margin-bottom: 5px;
+      }
+      .identity dd {
+        margin: 0;
+      }
+      .identity-svg {
+        width: 100%;
+        max-height: 210px;
+        display: block;
+      }
+      .home-tools {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+      }
+      .tool-card {
+        text-align: left;
+        padding: 17px;
+        background: white;
+        border: 1px solid #d5e1e4;
+        border-radius: 9px;
+      }
+      .tool-card b {
+        display: block;
+        font-size: 14px;
+      }
+      .tool-card p {
+        font-size: 12px;
+        line-height: 1.6;
+        color: #6b838b;
+        margin: 9px 0 0;
+      }
+      .app-help {
+        font-size: 11px;
+        padding: 9px 22px;
+        background: white;
+        border-bottom: 1px solid #d5e1e4;
+        color: #647d84;
+      }
+      .app-help summary {
+        cursor: pointer;
+        width: fit-content;
+      }
+      .app-help p {
+        max-width: 1000px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 800px) {
+        .intro {
+          grid-template-columns: 1fr;
+        }
+        .home-tools {
+          grid-template-columns: 1fr 1fr;
+        }
+        #tabs {
+          padding: 9px;
+          gap: 6px;
+        }
+        [role="tab"] {
+          flex: 1 1 26%;
+          padding: 8px;
+          font-size: 11px;
+        }
+        .home-content {
+          padding: 14px;
+        }
+      }
+      @media (max-width: 440px) {
+        .home-tools {
+          grid-template-columns: 1fr;
+        }
+        .identity {
+          gap: 10px;
+        }
+        .app-toolbar {
+          padding: 10px 12px;
+        }
+        header {
+          padding: 18px;
+        }
+        header h1 {
+          font-size: 23px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <small>BIOSCALE · ENHANCED TESTS 2 · BC-DEMO-01</small>
+      <h1>One clonal history. Six linked perspectives.</h1>
+      <p>
+        Explore a fictional breast epithelial tumour lineage through shared
+        clone identities and T0–T3 observations. Illustrative records only—not
+        patient data or predictions.
+      </p>
+    </header>
+    <nav
+      id="tabs"
+      role="tablist"
+      aria-label="Introduction and six clonal-history explorers"
+    ></nav>
+    <div id="context"></div>
+    <section class="app-toolbar" aria-label="Current view">
+      <div>
+        <div id="current"></div>
+        <div id="frame-status" role="status" aria-live="polite"></div>
+      </div>
+      <div class="actions" id="view-actions" hidden>
+        <button id="reload" type="button">Reload current saved file ↻</button>
+        <a id="standalone" target="_blank" rel="noopener"
+          >Open individually ↗</a
+        >
+      </div>
+    </section>
+    <details class="app-help">
+      <summary>How shared selection and saved edits work</summary>
+      <p>
+        Clone, observation and comparison selections are shared between the top
+        controls and every loaded module. Selecting inside a module updates the
+        others. Tabs retain their other local controls and camera state; a new
+        shared selection intentionally updates their records. Individual files
+        remain runnable without this application.
+      </p>
+      <p>
+        The tabs load the actual HTML files from <code>Enhanced tests 2/</code>,
+        not copies. Save edits to an individual file, then click
+        <strong>Reload current saved file</strong>. That tab reloads with the
+        shared selection restored. Refreshing this application also reloads
+        shared JS/CSS assets. There is no automatic filesystem watcher. Keep
+        folder and filenames unchanged, or update the paths here.
+      </p>
+      <p>
+        Use your existing Cursor HTML preview workflow. No localhost, npm or
+        build step. Internet/CDN access, JavaScript modules, local HTML frames
+        and WebGL are required. The frame's page-load label is not a claim that
+        its asynchronous renderer has finished; each module displays its own
+        status. Hidden-module observation playback is paused; 3D render loops
+        can continue. If a preview blocks local frames, run the individual files
+        directly.
+      </p>
+    </details>
+    <main id="stage">
+      <section
+        id="panel-home"
+        class="app-view"
+        role="tabpanel"
+        aria-labelledby="tab-home"
+      >
+        <div class="home-content">
+          <div class="intro">
+            <section class="card pad">
+              <h2>Meet BC-00.</h2>
+              <p>
+                <strong>BC-00 is a fictional founder clone</strong> used
+                consistently across all six explorers. BC-01 and BC-02 descend
+                from it; BC-03 descends from BC-01.
+              </p>
+              <p>
+                Each tab answers a different question about the
+                <strong>same selected clone and observation</strong>: ancestry,
+                cellular appearance, molecular records, environmental
+                illustrations, population history and genomic annotations.
+              </p>
+              <dl class="identity">
+                <div>
+                  <dt>Dataset</dt>
+                  <dd>BC-DEMO-01 · version 1</dd>
+                </div>
+                <div>
+                  <dt>Context</dt>
+                  <dd>Fictional breast epithelial tumour</dd>
+                </div>
+                <div>
+                  <dt>Cell origin</dt>
+                  <dd>Illustrative mammary epithelial cell</dd>
+                </div>
+                <div>
+                  <dt>Founder</dt>
+                  <dd>BC-00 · no supplied parent</dd>
+                </div>
+                <div>
+                  <dt>Observations</dt>
+                  <dd>T0–T3 · ordered snapshots</dd>
+                </div>
+                <div>
+                  <dt>Evidence status</dt>
+                  <dd>Invented records; no real cell line</dd>
+                </div>
+              </dl>
+              <div class="notice">
+                These views demonstrate navigation and comparison. A genomic
+                annotation does not predict the displayed protein shape, cell
+                structure or environmental response.
+              </div>
+            </section>
+            <section class="card pad">
+              <h2>Supplied lineage</h2>
+              <svg
+                class="identity-svg"
+                viewBox="0 0 500 200"
+                role="img"
+                aria-label="BC-00 is parent of BC-01 and BC-02. BC-01 is parent of BC-03."
+              >
+                <path
+                  d="M70 100 H180 V50 H245 M180 100 V150 H245 M255 50 H390"
+                  fill="none"
+                  stroke="#c2d4d8"
+                  stroke-width="3"
+                />
+                <g id="home-clones"></g>
+              </svg>
+              <div id="identity-table" class="scroll"></div>
+              <p class="muted">
+                Colours identify clones everywhere. BC-00 appears at T0,
+                BC-01/02 at T1 and BC-03 at T2. A pre-emergence selection
+                displays “No record”—it does not invent an earlier observation.
+              </p>
+            </section>
+          </div>
+          <section class="card pad">
+            <h2>Start a comparison</h2>
+            <p class="muted">
+              Try BC-03 versus its parent BC-01 at T3. Follow ancestry, compare
+              their cell and protein records, then inspect inherited variants.
+              Use T0–T3 to reveal the supplied history; these labels are not
+              calibrated biological durations.
+            </p>
+            <div class="row">
+              <button id="example" class="primary">
+                Explore BC-03 vs BC-01</button
+              ><span id="home-selection" class="muted"></span>
+            </div>
+          </section>
+          <div id="home-tools" class="home-tools"></div>
+          <section class="card pad" style="margin-top: 16px">
+            <h2>Read the records correctly</h2>
+            <div class="grid3">
+              <div class="metric">
+                <b>Fixed snapshots</b>Four authored observations. Lines and
+                slider blends are visual interpolation—not extra measurements.
+              </div>
+              <div class="metric">
+                <b>Separate axes</b>Genomic position is a chromosome coordinate.
+                Event order belongs on the T0–T3 timeline.
+              </div>
+              <div class="metric">
+                <b>No predictions</b>All sequences, geometry, counts and
+                scenarios are invented. No causal model or uncertainty
+                estimates.
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+    <noscript
+      ><p class="missing">
+        Enable JavaScript for the linked application, or open the individual
+        HTML files in Enhanced tests 2.
+      </p></noscript
+    >
+    <script src="Enhanced%20tests%202/bc-demo.js"></script>
+    <script>
+      "use strict";
+      BC.bind();
+      const modules = [
+        {
+          id: "lineage",
+          name: "Lineage",
+          title: "Phylogenetic lineage atlas",
+          file: "01-lineage-atlas.html",
+          description:
+            "Reveal branches through time, trace ancestry, compare common ancestors and explore snapshot annotation rings.",
+        },
+        {
+          id: "cell",
+          name: "Cellular",
+          title: "Cellular spatial explorer",
+          file: "02-cellular-explorer.html",
+          description:
+            "Compare invented cell records side by side, highlight annotated structures and navigate the tissue illustration.",
+        },
+        {
+          id: "molecule",
+          name: "Molecular",
+          title: "Molecular structure explorer",
+          file: "03-molecular-explorer.html",
+          description:
+            "Compare SYN-P1 sequence records, highlight residues and view registered molecular overlays or side-by-side structures.",
+        },
+        {
+          id: "environment",
+          name: "Environment",
+          title: "Environmental response explorer",
+          file: "04-environment-explorer.html",
+          description:
+            "Adjust illustration controls, compare endpoint-record blends, filter populations and save configurations.",
+        },
+        {
+          id: "population",
+          name: "Population",
+          title: "Population ancestry explorer",
+          file: "05-population-explorer.html",
+          description:
+            "Reveal nested Müller histories, switch counts/proportions and compare two authored population histories.",
+        },
+        {
+          id: "genomics",
+          name: "Genomics",
+          title: "Genomic atlas",
+          file: "06-genomic-atlas.html",
+          description:
+            "Inspect clone-specific tracks and inherited variants; navigate genomic loci separately from chronological events.",
+        },
+      ];
+      const $ = (id) => document.getElementById(id);
+      const home = {
+        id: "home",
+        name: "Introduction",
+        title: "BC-DEMO-01 · clone identity and guide",
+        panel: $("panel-home"),
+      };
+      const views = [home, ...modules];
+      let current = home,
+        sourceModule = null;
+
+      views.forEach((view, index) => {
+        const button = document.createElement("button");
+        button.id = "tab-" + view.id;
+        button.type = "button";
+        button.textContent = view.name;
+        button.setAttribute("role", "tab");
+        button.setAttribute("aria-controls", "panel-" + view.id);
+        button.addEventListener("click", () => activate(view.id));
+        button.addEventListener("keydown", (event) => {
+          let next;
+          if (event.key === "ArrowRight") next = (index + 1) % views.length;
+          if (event.key === "ArrowLeft")
+            next = (index + views.length - 1) % views.length;
+          if (event.key === "Home") next = 0;
+          if (event.key === "End") next = views.length - 1;
+          if (next === undefined) return;
+          event.preventDefault();
+          activate(views[next].id);
+          views[next].button.focus();
+        });
+        view.button = button;
+        $("tabs").append(button);
+        if (view === home) return;
+        view.url = "Enhanced%20tests%202/" + view.file;
+        view.panel = document.createElement("section");
+        view.panel.id = "panel-" + view.id;
+        view.panel.className = "app-view";
+        view.panel.setAttribute("role", "tabpanel");
+        view.panel.setAttribute("aria-labelledby", button.id);
+        $("stage").append(view.panel);
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "tool-card";
+        const title = document.createElement("b");
+        title.textContent = view.title;
+        const description = document.createElement("p");
+        description.textContent = view.description;
+        card.append(title, description);
+        card.onclick = () => activate(view.id);
+        $("home-tools").append(card);
+      });
+
+      function post(view, message) {
+        view.frame?.contentWindow?.postMessage(
+          { dataset: BC.dataset, ...message },
+          "*",
+        );
+      }
+      function sendContext(view) {
+        post(view, { type: "BC2_CONTEXT", state: BC.state });
+      }
+      function sendActivity() {
+        modules.forEach((view) =>
+          post(view, { type: "BC2_ACTIVE", active: view === current }),
+        );
+      }
+      function standaloneURL(view) {
+        const s = BC.state;
+        return (
+          view.url +
+          "?" +
+          new URLSearchParams({
+            clone: s.clone,
+            observation: s.observation,
+            ...(s.compare ? { compare: s.compare } : {}),
+          })
+        );
+      }
+      function focusPending(view) {
+        if (view.ready && view.pendingResidue) {
+          post(view, {
+            type: "BC2_FOCUS_RESIDUE",
+            residue: view.pendingResidue,
+          });
+          view.pendingResidue = null;
+        }
+      }
+      function showStatus() {
+        $("current").textContent = current.title;
+        $("frame-status").textContent =
+          current === home
+            ? "Choose a clone and observation above, then open a tool."
+            : current.loadMessage || "Opening module…";
+        $("view-actions").hidden = current === home;
+        if (current !== home) $("standalone").href = standaloneURL(current);
+      }
+      function activate(id, updateHash = true) {
+        current = views.find((view) => view.id === id) || home;
+        views.forEach((view) => {
+          const active = view === current;
+          view.button.setAttribute("aria-selected", String(active));
+          view.button.tabIndex = active ? 0 : -1;
+          view.panel.classList.toggle("active", active);
+          view.panel.setAttribute("aria-hidden", String(!active));
+          view.panel.inert = !active;
+        });
+        if (current !== home && !current.frame) {
+          const view = current,
+            frame = document.createElement("iframe");
+          frame.title = view.title;
+          frame.allowFullscreen = true;
+          frame.addEventListener("load", () => {
+            view.loadMessage =
+              "Page loaded · renderer readiness appears inside the module";
+            sendContext(view);
+            sendActivity();
+            focusPending(view);
+            if (current === view) showStatus();
+          });
+          frame.addEventListener("error", () => {
+            view.loadMessage =
+              "Page could not load · check its path or open individually";
+            if (current === view) showStatus();
+          });
+          view.frame = frame;
+          frame.src = standaloneURL(view);
+          view.panel.append(frame);
+        }
+        if (current !== home) sendContext(current);
+        sendActivity();
+        showStatus();
+        document.title = current.name + " · BC-DEMO-01 · BioScale";
+        if (updateHash && location.hash !== "#" + current.id)
+          location.hash = current.id;
+      }
+
+      // file:// frames may have opaque origins. Trust only known frame WindowProxy
+      // identities and this dataset/protocol, never an arbitrary message sender.
+      window.addEventListener("message", (event) => {
+        const view = modules.find(
+            (view) => view.frame?.contentWindow === event.source,
+          ),
+          m = event.data;
+        if (!view || !m || m.dataset !== BC.dataset) return;
+        if (m.type === "BC2_READY") {
+          view.ready = true;
+          sendContext(view);
+          sendActivity();
+          focusPending(view);
+        }
+        if (
+          m.type === "BC2_SELECTION" &&
+          m.state &&
+          typeof m.state === "object"
+        ) {
+          // A module's playback becomes the only observation driver.
+          if ($("bc-play").textContent === "Pause") $("bc-play").click();
+          sourceModule = view;
+          BC.set(m.state);
+          sourceModule = null;
+        }
+        if (
+          m.type === "BC2_OPEN" &&
+          m.module === "molecule" &&
+          Number.isInteger(m.residue) &&
+          m.residue >= 1 &&
+          m.residue <= 145
+        ) {
+          const target = modules.find((view) => view.id === "molecule");
+          target.pendingResidue = m.residue;
+          activate("molecule");
+          if (target.frame) focusPending(target);
+        }
+      });
+
+      BC.subscribe((state) => {
+        modules.forEach((view) => {
+          // Stop competing module timers when global controls or another module drive.
+          if (view !== sourceModule)
+            post(view, { type: "BC2_ACTIVE", active: false });
+          sendContext(view);
+        });
+        sendActivity();
+        $("home-selection").textContent =
+          "Selected " +
+          state.clone +
+          " · T" +
+          state.observation +
+          (state.compare ? " · compare " + state.compare : "");
+        showStatus();
+      });
+
+      $("reload").onclick = () => {
+        if (current === home) return;
+        current.pendingResidue = null;
+        current.ready = false;
+        current.loadMessage = "Reloading actual saved source file…";
+        showStatus();
+        post(current, { type: "BC2_ACTIVE", active: false });
+        current.frame.src = standaloneURL(current) + "&reload=" + Date.now();
+      };
+      $("example").onclick = () => {
+        BC.set({ clone: "BC-03", observation: 3, compare: "BC-01" });
+        activate("lineage");
+      };
+      const coords = {
+        "BC-00": [65, 100],
+        "BC-01": [250, 50],
+        "BC-02": [250, 150],
+        "BC-03": [420, 50],
+      };
+      const ns = "http://www.w3.org/2000/svg";
+      BC.clones.forEach((clone) => {
+        const group = document.createElementNS(ns, "g"),
+          [x, y] = coords[clone.id];
+        group.setAttribute("transform", "translate(" + x + "," + y + ")");
+        group.setAttribute("tabindex", "0");
+        group.setAttribute("role", "button");
+        group.setAttribute("aria-label", "Select " + clone.id);
+        group.style.cursor = "pointer";
+        const circle = document.createElementNS(ns, "circle");
+        circle.setAttribute("r", "17");
+        circle.setAttribute("fill", clone.color);
+        const text = document.createElementNS(ns, "text");
+        text.setAttribute("y", "34");
+        text.setAttribute("text-anchor", "middle");
+        text.setAttribute("fill", "#375c65");
+        text.setAttribute("font-size", "13");
+        text.textContent = clone.id;
+        group.append(circle, text);
+        group.onclick = () => BC.set({ clone: clone.id });
+        group.onkeydown = (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            BC.set({ clone: clone.id });
+          }
+        };
+        $("home-clones").append(group);
+      });
+      $("identity-table").innerHTML =
+        "<table><thead><tr><th>Clone</th><th>Parent</th><th>First record</th></tr></thead><tbody>" +
+        BC.clones
+          .map(
+            (c) =>
+              '<tr><td><i class="dot" style="background:' +
+              c.color +
+              '"></i>' +
+              c.id +
+              "</td><td>" +
+              (c.parent || "Founder") +
+              "</td><td>T" +
+              c.birth +
+              "</td></tr>",
+          )
+          .join("") +
+        "</tbody></table>";
+      window.addEventListener("hashchange", () =>
+        activate(location.hash.slice(1), false),
+      );
+      activate(location.hash.slice(1) || "home", false);
+    </script>
+  </body>
+</html>

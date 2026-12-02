@@ -1,0 +1,1379 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>NewDirec · Mutation inheritance matrix</title>
+    <style>
+      :root {
+        font-family:
+          Inter,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+        color: #29414a;
+        background: #edf2f2;
+        font-size: 14px;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      header {
+        background: #102f36;
+        color: white;
+        padding: 25px 30px;
+      }
+      header small {
+        color: #8bc8bb;
+        letter-spacing: 2px;
+        font-size: 10px;
+      }
+      h1 {
+        font-size: 32px;
+        font-weight: 600;
+        margin: 9px 0;
+      }
+      header p {
+        color: #b9d0d4;
+        line-height: 1.6;
+        margin: 0;
+        max-width: 1000px;
+      }
+      h2 {
+        font-size: 14px;
+        margin: 0 0 10px;
+      }
+      h3 {
+        font-size: 12px;
+        color: #6f858b;
+        margin: 14px 0 7px;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        color: #29414a;
+      }
+      button,
+      select,
+      input[type="search"] {
+        padding: 8px 10px;
+        background: white;
+        border: 1px solid #cbdadd;
+        border-radius: 6px;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: #168a78;
+        background: #edf8f5;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      input:focus-visible {
+        outline: 3px solid #74baa9;
+        outline-offset: 2px;
+      }
+      input {
+        accent-color: #168a78;
+      }
+      .toolbar {
+        padding: 13px 22px;
+        background: white;
+        border-bottom: 1px solid #d5e1e4;
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .toolbar label {
+        font-size: 12px;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .toolbar input[type="search"] {
+        max-width: 210px;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 310px;
+        gap: 18px;
+        margin: 20px;
+      }
+      .card {
+        background: white;
+        border: 1px solid #d5e1e4;
+        border-radius: 10px;
+        overflow: hidden;
+        min-width: 0;
+        margin-bottom: 16px;
+      }
+      .pad {
+        padding: 17px;
+      }
+      .bar {
+        padding: 14px 17px;
+        border-bottom: 1px solid #e1eaec;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .muted {
+        color: #6c838b;
+        font-size: 12px;
+        line-height: 1.6;
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px;
+        margin-bottom: 16px;
+      }
+      .metric {
+        background: white;
+        border: 1px solid #d5e1e4;
+        border-radius: 8px;
+        padding: 14px;
+      }
+      .metric b {
+        display: block;
+        font-size: 24px;
+        margin-top: 5px;
+        color: #215b60;
+      }
+      .metric span {
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: #758a91;
+      }
+      .active-mode {
+        background: #168a78 !important;
+        color: white !important;
+        border-color: #168a78 !important;
+      }
+      .scroll {
+        overflow: auto;
+        max-height: 690px;
+        position: relative;
+      }
+      .matrix {
+        border-collapse: separate;
+        border-spacing: 2px;
+        table-layout: fixed;
+        width: max-content;
+        min-width: 100%;
+        font-size: 10px;
+      }
+      .matrix thead th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: white;
+        height: 86px;
+        vertical-align: bottom;
+      }
+      .matrix thead th:first-child {
+        left: 0;
+        z-index: 4;
+        min-width: 115px;
+        font-size: 11px;
+        text-align: left;
+        padding-left: 10px;
+      }
+      .matrix th.col button {
+        writing-mode: vertical-rl;
+        transform: rotate(180deg);
+        border: 0;
+        font-size: 9px;
+        padding: 4px;
+        background: white;
+      }
+      .matrix tbody th {
+        position: sticky;
+        left: 0;
+        z-index: 1;
+        background: white;
+        text-align: left;
+        padding: 2px 8px;
+        min-width: 115px;
+        white-space: nowrap;
+      }
+      .matrix tbody th button {
+        border: 0;
+        font-size: 11px;
+        padding: 3px;
+        background: transparent;
+      }
+      .matrix tbody td {
+        padding: 0;
+      }
+      .bit {
+        border: 0;
+        border-radius: 2px;
+        padding: 0;
+        width: var(--cell, 19px);
+        height: var(--cell, 19px);
+        display: block;
+        font:
+          9px ui-monospace,
+          monospace;
+        background: #edf2f3;
+        color: #9fb1b7;
+      }
+      .bit.one {
+        background: var(--origin);
+        color: white;
+      }
+      .matrix tr.row-a th {
+        box-shadow: inset 4px 0 #168a78;
+      }
+      .matrix tr.row-b th {
+        box-shadow: inset 4px 0 #9467bd;
+      }
+      .matrix .inspected {
+        outline: 2px solid #193e47;
+        outline-offset: -2px;
+      }
+      .legend {
+        padding: 11px 17px;
+        display: flex;
+        gap: 16px;
+        flex-wrap: wrap;
+        font-size: 11px;
+        color: #69818a;
+      }
+      .dot {
+        display: inline-block;
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        margin-right: 5px;
+      }
+      .notice {
+        background: #f1f7f6;
+        padding: 11px 13px;
+        font-size: 11px;
+        line-height: 1.7;
+        color: #5c777f;
+        border-left: 3px solid #168a78;
+      }
+      .control {
+        display: block;
+        font-size: 12px;
+        margin: 12px 0;
+      }
+      .control select,
+      .control input {
+        width: 100%;
+        margin-top: 6px;
+      }
+      .sets {
+        font-size: 11px;
+        line-height: 1.8;
+        overflow-wrap: anywhere;
+      }
+      .set-chip {
+        font-size: 10px;
+        padding: 4px 6px;
+        margin: 3px;
+        border-radius: 4px;
+      }
+      .inspector {
+        font-size: 12px;
+        line-height: 1.8;
+      }
+      #ancestry-tree,
+      #distance-svg {
+        width: 100%;
+        display: block;
+      }
+      .tree-node {
+        cursor: pointer;
+      }
+      .tree-node text {
+        font-size: 10px;
+        fill: #49656d;
+      }
+      .tree-node:focus {
+        outline: none;
+      }
+      .tree-node:focus circle {
+        stroke: #193e47;
+        stroke-width: 3px;
+      }
+      .math-line {
+        font-family: ui-monospace, monospace;
+        font-size: 12px;
+        padding: 9px 12px;
+        background: #f4f8f8;
+        border-radius: 6px;
+        line-height: 1.8;
+      }
+      .distance-key {
+        background: linear-gradient(90deg, #440154, #21918c, #fde725);
+        height: 8px;
+        border-radius: 5px;
+        max-width: 250px;
+      }
+      .summary-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+      }
+      .summary-table td {
+        padding: 8px;
+        border-bottom: 1px solid #e6edef;
+      }
+      .view[hidden] {
+        display: none;
+      }
+      #status,
+      footer {
+        padding: 0 23px 18px;
+        font-size: 11px;
+        color: #6e898f;
+      }
+      footer {
+        line-height: 1.7;
+      }
+      .empty {
+        padding: 40px;
+        text-align: center;
+        color: #6d858d;
+      }
+      @media (max-width: 1050px) {
+        .layout {
+          grid-template-columns: minmax(0, 1fr) 270px;
+          margin: 12px;
+          gap: 12px;
+        }
+      }
+      @media (max-width: 760px) {
+        .layout {
+          display: block;
+        }
+        .metrics {
+          gap: 6px;
+        }
+        .metric {
+          padding: 10px;
+        }
+        .metric b {
+          font-size: 20px;
+        }
+        .metric span {
+          font-size: 9px;
+          letter-spacing: 0;
+        }
+        header {
+          padding: 20px;
+        }
+        h1 {
+          font-size: 26px;
+        }
+        .toolbar {
+          padding: 12px;
+        }
+        #pair-info {
+          max-width: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <small>NEWDIREC SET · 02 / 05 · LOCAL PLACEHOLDER DATA</small>
+      <h1>Mutation inheritance, made explicit.</h1>
+      <p>
+        A binary view of supplied mutation sets: compare samples, trace authored
+        inheritance, explore Boolean operations and inspect pairwise Hamming
+        distances. No shared clone identity or biological reconstruction.
+      </p>
+    </header>
+    <div class="toolbar">
+      <label
+        >Sample A
+        <select id="sample-a"></select></label
+      ><label
+        >Sample B
+        <select id="sample-b"></select></label
+      ><button id="swap">Swap A / B</button
+      ><label
+        >Row order
+        <select id="row-order">
+          <option value="ancestry">Supplied ancestry</option>
+          <option value="burden">Mutation count</option>
+          <option value="distance">Distance from A</option>
+        </select></label
+      ><label
+        >Column order
+        <select id="column-order">
+          <option value="origin">Introduction order</option>
+          <option value="prevalence">Prevalence</option>
+          <option value="comparison">Comparison membership</option>
+        </select></label
+      >
+    </div>
+    <div class="layout">
+      <main>
+        <div class="metrics">
+          <div class="metric">
+            <span>Shared ∩</span><b id="shared-count"></b>
+          </div>
+          <div class="metric"><span>Union ∪</span><b id="union-count"></b></div>
+          <div class="metric"><span>Only A</span><b id="only-a-count"></b></div>
+          <div class="metric">
+            <span>Hamming / XOR</span><b id="distance-count"></b>
+          </div>
+        </div>
+        <section class="card">
+          <div class="bar">
+            <div>
+              <h2>Binary inheritance map</h2>
+              <span id="matrix-summary" class="muted"></span>
+            </div>
+            <div class="row">
+              <button id="matrix-mode" class="active-mode" aria-pressed="true">
+                Mutation matrix</button
+              ><button id="distance-mode" aria-pressed="false">
+                Hamming heatmap
+              </button>
+            </div>
+          </div>
+          <div id="matrix-view" class="view">
+            <div
+              class="scroll"
+              id="matrix-host"
+              aria-label="Scrollable binary mutation matrix"
+            ></div>
+            <div class="legend">
+              <span
+                ><i class="dot" style="background: #168a78"></i>1 = present
+                (origin-coloured)</span
+              ><span
+                ><i class="dot" style="background: #dfe8ea"></i>0 = absent</span
+              ><span
+                >Click: sample A · Shift-click: sample B · arrows: navigate
+                cells</span
+              >
+            </div>
+          </div>
+          <div id="distance-view" class="view" hidden>
+            <svg
+              id="distance-svg"
+              viewBox="0 0 800 800"
+              role="img"
+              aria-label="Pairwise Hamming distance heatmap"
+            ></svg>
+            <div class="legend">
+              <div>
+                <div class="distance-key"></div>
+                <span id="distance-key"></span>
+              </div>
+              <span
+                >Click a pair to select A and B. Distances always use all 42
+                mutations, never only filtered columns.</span
+              >
+            </div>
+          </div>
+        </section>
+        <section class="card pad">
+          <h2>Boolean algebra / set comparison</h2>
+          <div class="math-line" id="pair-info"></div>
+          <div class="sets" id="set-lists"></div>
+          <p class="muted">
+            Hamming distance is the number of differing binary entries: |A △ B|
+            = |A ∖ B| + |B ∖ A|. Normalized Hamming divides by the full
+            42-mutation universe. Jaccard similarity divides shared presence by
+            union presence; neither value is a mutation probability.
+          </p>
+        </section>
+        <section class="card pad">
+          <h2>Supplied ancestry—not inferred from the matrix</h2>
+          <svg
+            id="ancestry-tree"
+            viewBox="0 0 1000 400"
+            role="img"
+            aria-label="Supplied rooted binary sample tree"
+          ></svg>
+          <div class="notice" id="ancestry-note"></div>
+        </section>
+      </main>
+      <aside>
+        <section class="card pad">
+          <h2>Display filters</h2>
+          <label class="control"
+            >Set operation
+            <select id="operation">
+              <option value="all">All mutation annotations</option>
+              <option value="intersection">A ∩ B · intersection</option>
+              <option value="union">A ∪ B · union</option>
+              <option value="onlyA">A ∖ B · only A</option>
+              <option value="onlyB">B ∖ A · only B</option>
+              <option value="xor">A △ B · XOR</option>
+            </select></label
+          ><label class="control"
+            >Find mutation / origin
+            <input
+              id="search"
+              type="search"
+              placeholder="M001, S16, insertion…" /></label
+          ><label class="control"
+            >Minimum sample prevalence
+            <input
+              id="prevalence"
+              type="range"
+              min="0"
+              max="31"
+              value="0"
+            /><output id="prevalence-value">0 of 31</output></label
+          ><label class="control"
+            >Cell size
+            <input
+              id="cell-size"
+              type="range"
+              min="14"
+              max="32"
+              value="19" /></label
+          ><label
+            ><input id="show-bits" type="checkbox" checked />Show 0 / 1
+            labels</label
+          ><button id="reset" style="margin-top: 14px">Reset explorer</button>
+          <p class="muted">
+            Filters change displayed columns only. Pair metrics, full-matrix
+            exports and the distance heatmap stay based on all mutations.
+          </p>
+        </section>
+        <section class="card pad">
+          <h2>Mutation inspector</h2>
+          <div id="inspector" class="inspector"></div>
+        </section>
+        <section class="card pad">
+          <h2>Exports</h2>
+          <div class="row">
+            <button id="matrix-csv">Full matrix CSV</button
+            ><button id="distance-csv">Distances CSV</button
+            ><button id="sets-json">Selected sets JSON</button
+            ><button id="svg-export">Current view SVG</button>
+          </div>
+        </section>
+        <section class="card pad">
+          <h2>Assumptions / provenance</h2>
+          <p class="muted">
+            31 generic samples and 42 invented annotations. Each mutation is
+            introduced once on the supplied rooted tree and inherited without
+            losses. All entries are known binary demo values: 0 does not mean
+            missing data. A difference is not automatically a gain or loss
+            event.
+          </p>
+          <p class="muted">
+            No shared clone identity, patient records, phylogenetic inference,
+            probability estimates or uncertainty displays. The tree and matrix
+            are local to this file.
+          </p>
+          <p id="validation" class="muted"></p>
+        </section>
+      </aside>
+    </div>
+    <p id="status" role="status">Loading D3.js…</p>
+    <footer>
+      Invented mathematical visualization data · no experimental evidence,
+      biological predictions or shared identity. Internet access loads pinned
+      D3.js 7.9.0; no local server or build step.
+    </footer>
+    <script
+      src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"
+      onerror="document.getElementById('status').textContent='Unable to load D3.js; check internet and preview script permissions.'"
+    ></script>
+    <script>
+      "use strict";
+      if (window.d3) {
+        try {
+          const $ = (id) => document.getElementById(id),
+            palette = ["#527a9c", "#168a78", "#9467bd", "#cb8b43"];
+          const samples = Array.from({ length: 31 }, (_, i) => ({
+            id: "S" + String(i + 1).padStart(2, "0"),
+            parent: i
+              ? "S" + String(Math.floor((i - 1) / 2) + 1).padStart(2, "0")
+              : null,
+            index: i,
+            depth: Math.floor(Math.log2(i + 1)),
+          }));
+          const root = d3
+              .stratify()
+              .id((d) => d.id)
+              .parentId((d) => d.parent)(samples),
+            byId = new Map(root.descendants().map((n) => [n.id, n])),
+            mutations = [],
+            sets = new Map();
+          samples.forEach((sample, i) => {
+            const introduced = [];
+            for (let j = 0; j < (i % 3 === 0 ? 2 : 1); j++) {
+              const v = {
+                id: "M" + String(mutations.length + 1).padStart(3, "0"),
+                origin: sample.id,
+                type: ["substitution", "insertion", "deletion"][(i + j) % 3],
+                group: i % 4,
+                color: palette[i % 4],
+              };
+              mutations.push(v);
+              introduced.push(v.id);
+            }
+            sets.set(
+              sample.id,
+              new Set([
+                ...(sample.parent ? sets.get(sample.parent) : []),
+                ...introduced,
+              ]),
+            );
+          });
+          const mutationById = new Map(mutations.map((v) => [v.id, v])),
+            prevalence = new Map(
+              mutations.map((v) => [
+                v.id,
+                samples.filter((s) => sets.get(s.id).has(v.id)).length,
+              ]),
+            );
+          function compare(a, b) {
+            const A = sets.get(a),
+              B = sets.get(b),
+              intersection = mutations
+                .filter((v) => A.has(v.id) && B.has(v.id))
+                .map((v) => v.id),
+              onlyA = mutations
+                .filter((v) => A.has(v.id) && !B.has(v.id))
+                .map((v) => v.id),
+              onlyB = mutations
+                .filter((v) => !A.has(v.id) && B.has(v.id))
+                .map((v) => v.id),
+              union = mutations
+                .filter((v) => A.has(v.id) || B.has(v.id))
+                .map((v) => v.id),
+              xor = [...onlyA, ...onlyB];
+            return {
+              a,
+              b,
+              intersection,
+              onlyA,
+              onlyB,
+              union,
+              xor,
+              hamming: xor.length,
+              normalized: xor.length / mutations.length,
+              jaccard: union.length ? intersection.length / union.length : 1,
+            };
+          }
+          const distances = samples.map((a) =>
+            samples.map((b) => compare(a.id, b.id).hamming),
+          );
+          function validate() {
+            if (samples.length !== 31 || mutations.length !== 42)
+              throw Error("Unexpected demo dimensions");
+            samples.forEach((s, i) => {
+              if (distances[i][i] !== 0)
+                throw Error("Nonzero Hamming diagonal");
+              if (
+                s.parent &&
+                [...sets.get(s.parent)].some((v) => !sets.get(s.id).has(v))
+              )
+                throw Error("Broken authored inheritance");
+              samples.forEach((t, j) => {
+                if (distances[i][j] !== distances[j][i])
+                  throw Error("Asymmetric Hamming distance");
+                samples.forEach((_, k) => {
+                  if (distances[i][k] > distances[i][j] + distances[j][k])
+                    throw Error("Hamming triangle inequality failed");
+                });
+              });
+            });
+            return true;
+          }
+          validate();
+          $("validation").textContent =
+            "Checks passed: authored inheritance, symmetric Hamming distances, zero diagonal and triangle inequality.";
+          let A = "S16",
+            B = "S31",
+            activeMutation = "M001",
+            view = "matrix",
+            visibleRows = [],
+            visibleColumns = [];
+          ["sample-a", "sample-b"].forEach((id) =>
+            samples.forEach((s) => $(id).add(new Option(s.id, s.id))),
+          );
+          $("sample-a").value = A;
+          $("sample-b").value = B;
+          function save(name, value, type) {
+            const url = URL.createObjectURL(new Blob([value], { type })),
+              a = document.createElement("a");
+            a.href = url;
+            a.download = name;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }
+          function inspect(id) {
+            activeMutation = id;
+            const v = mutationById.get(id);
+            $("inspector").replaceChildren();
+            const title = document.createElement("b");
+            title.textContent = v.id + " · " + v.type;
+            const p = document.createElement("p");
+            p.textContent =
+              "Introduced at " +
+              v.origin +
+              " · present in " +
+              prevalence.get(id) +
+              " of 31 samples. " +
+              A +
+              " = " +
+              Number(sets.get(A).has(id)) +
+              "; " +
+              B +
+              " = " +
+              Number(sets.get(B).has(id)) +
+              ".";
+            const path = document.createElement("p");
+            path.textContent =
+              "Origin path: " +
+              byId
+                .get(v.origin)
+                .ancestors()
+                .reverse()
+                .map((n) => n.id)
+                .join(" → ");
+            $("inspector").append(title, p, path);
+            document
+              .querySelectorAll(".bit.inspected")
+              .forEach((b) => b.classList.remove("inspected"));
+            document
+              .querySelectorAll('.bit[data-mutation="' + id + '"]')
+              .forEach((b) => b.classList.add("inspected"));
+          }
+          function ordered() {
+            const rows = [];
+            root.eachBefore((n) => rows.push(n.data));
+            const order = $("row-order").value;
+            if (order === "burden")
+              rows.sort(
+                (a, b) =>
+                  sets.get(b.id).size - sets.get(a.id).size ||
+                  a.index - b.index,
+              );
+            if (order === "distance")
+              rows.sort(
+                (a, b) =>
+                  compare(a.id, A).hamming - compare(b.id, A).hamming ||
+                  a.index - b.index,
+              );
+            const pair = compare(A, B),
+              operation = $("operation").value,
+              allowed = operation === "all" ? null : new Set(pair[operation]),
+              query = $("search").value.trim().toLowerCase(),
+              min = +$("prevalence").value;
+            let columns = mutations.filter(
+              (v) =>
+                (!allowed || allowed.has(v.id)) &&
+                prevalence.get(v.id) >= min &&
+                [v.id, v.origin, v.type]
+                  .join(" ")
+                  .toLowerCase()
+                  .includes(query),
+            );
+            if ($("column-order").value === "prevalence")
+              columns.sort(
+                (a, b) =>
+                  prevalence.get(b.id) - prevalence.get(a.id) ||
+                  a.id.localeCompare(b.id),
+              );
+            if ($("column-order").value === "comparison") {
+              const membership = (v) =>
+                sets.get(A).has(v.id)
+                  ? sets.get(B).has(v.id)
+                    ? 0
+                    : 1
+                  : sets.get(B).has(v.id)
+                    ? 2
+                    : 3;
+              columns.sort(
+                (a, b) =>
+                  membership(a) - membership(b) || a.id.localeCompare(b.id),
+              );
+            }
+            return { rows, columns, pair };
+          }
+          function drawMatrix(rows, columns) {
+            const host = $("matrix-host");
+            host.style.setProperty("--cell", $("cell-size").value + "px");
+            if (!columns.length) {
+              host.innerHTML =
+                '<div class="empty">No mutations match these display filters. Pair metrics and distances still use the full mutation universe.</div>';
+              return;
+            }
+            const bits = $("show-bits").checked;
+            host.innerHTML =
+              '<table class="matrix" role="grid" aria-label="Binary mutation presence by sample" aria-rowcount="32" aria-colcount="' +
+              (columns.length + 1) +
+              '"><thead><tr><th scope="col">Sample / mutations</th>' +
+              columns
+                .map(
+                  (v) =>
+                    '<th class="col" scope="col"><button data-inspect="' +
+                    v.id +
+                    '" title="' +
+                    v.id +
+                    " · origin " +
+                    v.origin +
+                    " · " +
+                    v.type +
+                    '">' +
+                    v.id +
+                    "</button></th>",
+                )
+                .join("") +
+              "</tr></thead><tbody>" +
+              rows
+                .map(
+                  (s, r) =>
+                    '<tr class="' +
+                    (s.id === A ? "row-a " : "") +
+                    (s.id === B ? "row-b" : "") +
+                    '"><th scope="row"><button data-sample="' +
+                    s.id +
+                    '">' +
+                    s.id +
+                    ' <span style="color:#879ca3">(' +
+                    sets.get(s.id).size +
+                    ")</span></button></th>" +
+                    columns
+                      .map((v, c) => {
+                        const bit = Number(sets.get(s.id).has(v.id));
+                        return (
+                          '<td><button class="bit ' +
+                          (bit ? "one" : "") +
+                          " " +
+                          (v.id === activeMutation ? "inspected" : "") +
+                          '" style="--origin:' +
+                          v.color +
+                          '" data-row="' +
+                          r +
+                          '" data-col="' +
+                          c +
+                          '" data-sample="' +
+                          s.id +
+                          '" data-mutation="' +
+                          v.id +
+                          '" role="gridcell" aria-label="' +
+                          s.id +
+                          " " +
+                          v.id +
+                          " " +
+                          (bit ? "present" : "absent") +
+                          '" tabindex="' +
+                          (r === 0 && c === 0 ? "0" : "-1") +
+                          '">' +
+                          (bits ? bit : "") +
+                          "</button></td>"
+                        );
+                      })
+                      .join("") +
+                    "</tr>",
+                )
+                .join("") +
+              "</tbody></table>";
+            host
+              .querySelectorAll("[data-inspect]")
+              .forEach((b) => (b.onclick = () => inspect(b.dataset.inspect)));
+            host.querySelectorAll("th [data-sample]").forEach(
+              (b) =>
+                (b.onclick = (e) => {
+                  e.shiftKey ? (B = b.dataset.sample) : (A = b.dataset.sample);
+                  draw();
+                }),
+            );
+            host.querySelectorAll(".bit").forEach((b) => {
+              b.onclick = (e) => {
+                e.shiftKey ? (B = b.dataset.sample) : (A = b.dataset.sample);
+                activeMutation = b.dataset.mutation;
+                draw();
+              };
+              b.onkeydown = (e) => {
+                let r = +b.dataset.row,
+                  c = +b.dataset.col;
+                if (e.key === "Enter" && e.shiftKey) {
+                  e.preventDefault();
+                  B = b.dataset.sample;
+                  activeMutation = b.dataset.mutation;
+                  draw();
+                  return;
+                }
+                if (
+                  ![
+                    "ArrowUp",
+                    "ArrowDown",
+                    "ArrowLeft",
+                    "ArrowRight",
+                    "Home",
+                    "End",
+                  ].includes(e.key)
+                )
+                  return;
+                e.preventDefault();
+                if (e.key === "ArrowUp") r--;
+                if (e.key === "ArrowDown") r++;
+                if (e.key === "ArrowLeft") c--;
+                if (e.key === "ArrowRight") c++;
+                if (e.key === "Home") c = 0;
+                if (e.key === "End") c = columns.length - 1;
+                r = Math.max(0, Math.min(rows.length - 1, r));
+                c = Math.max(0, Math.min(columns.length - 1, c));
+                const next = host.querySelector(
+                  '.bit[data-row="' + r + '"][data-col="' + c + '"]',
+                );
+                host
+                  .querySelectorAll('.bit[tabindex="0"]')
+                  .forEach((n) => (n.tabIndex = -1));
+                next.tabIndex = 0;
+                next.focus();
+              };
+            });
+          }
+          function drawDistances() {
+            const svg = d3.select("#distance-svg");
+            svg.selectAll("*").remove();
+            const n = samples.length,
+              cell = 20,
+              left = 95,
+              top = 80,
+              max = d3.max(distances.flat()),
+              color = d3
+                .scaleSequential(d3.interpolateViridis)
+                .domain([0, max]);
+            samples.forEach((s, i) => {
+              svg
+                .append("text")
+                .attr("x", left - 9)
+                .attr("y", top + i * cell + 14)
+                .attr("text-anchor", "end")
+                .attr("font-size", 10)
+                .attr("fill", s.id === A ? "#168a78" : "#617d85")
+                .text(s.id);
+              svg
+                .append("text")
+                .attr(
+                  "transform",
+                  "translate(" +
+                    (left + i * cell + 14) +
+                    "," +
+                    (top - 9) +
+                    ") rotate(-65)",
+                )
+                .attr("font-size", 10)
+                .attr("fill", s.id === B ? "#9467bd" : "#617d85")
+                .text(s.id);
+              samples.forEach((t, j) => {
+                const g = svg
+                  .append("g")
+                  .attr("tabindex", 0)
+                  .attr("role", "button")
+                  .attr(
+                    "aria-label",
+                    s.id + " versus " + t.id + " Hamming " + distances[i][j],
+                  )
+                  .style("cursor", "pointer");
+                g.append("rect")
+                  .attr("x", left + j * cell)
+                  .attr("y", top + i * cell)
+                  .attr("width", cell - 1)
+                  .attr("height", cell - 1)
+                  .attr("fill", color(distances[i][j]))
+                  .attr("stroke", s.id === A && t.id === B ? "#d95a6d" : "none")
+                  .attr("stroke-width", 3);
+                g.append("text")
+                  .attr("x", left + j * cell + 9)
+                  .attr("y", top + i * cell + 13)
+                  .attr("text-anchor", "middle")
+                  .attr("font-size", 8)
+                  .attr(
+                    "fill",
+                    distances[i][j] > max * 0.6 ? "#153c40" : "white",
+                  )
+                  .attr("pointer-events", "none")
+                  .text(distances[i][j]);
+                g.append("title").text(
+                  s.id +
+                    " / " +
+                    t.id +
+                    ": " +
+                    distances[i][j] +
+                    " differing bits out of " +
+                    mutations.length,
+                );
+                const choose = () => {
+                  A = s.id;
+                  B = t.id;
+                  draw();
+                };
+                g.on("click", choose).on("keydown", (e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    choose();
+                  }
+                });
+              });
+            });
+            $("distance-key").textContent =
+              "0 to " +
+              max +
+              " differing mutations · full universe " +
+              mutations.length;
+          }
+          function drawTree() {
+            const svg = d3.select("#ancestry-tree");
+            svg.selectAll("*").remove();
+            d3.tree().size([350, 810])(root);
+            const g = svg.append("g").attr("transform", "translate(38,20)"),
+              pathA = new Set(
+                byId
+                  .get(A)
+                  .ancestors()
+                  .map((n) => n.id),
+              ),
+              pathB = new Set(
+                byId
+                  .get(B)
+                  .ancestors()
+                  .map((n) => n.id),
+              );
+            g.selectAll("path")
+              .data(root.links())
+              .join("path")
+              .attr(
+                "d",
+                d3
+                  .linkHorizontal()
+                  .x((d) => d.y)
+                  .y((d) => d.x),
+              )
+              .attr("fill", "none")
+              .attr("stroke", (d) =>
+                pathA.has(d.target.id)
+                  ? "#168a78"
+                  : pathB.has(d.target.id)
+                    ? "#9467bd"
+                    : "#dae5e8",
+              )
+              .attr("stroke-width", (d) =>
+                pathA.has(d.target.id) || pathB.has(d.target.id) ? 3 : 1.4,
+              );
+            const nodes = g
+              .selectAll("g")
+              .data(root.descendants())
+              .join("g")
+              .attr("class", "tree-node")
+              .attr("transform", (d) => "translate(" + d.y + "," + d.x + ")")
+              .attr("tabindex", 0)
+              .attr("role", "button")
+              .attr("aria-label", (d) => "Select " + d.id)
+              .on("click", (e, d) => {
+                e.shiftKey ? (B = d.id) : (A = d.id);
+                draw();
+              })
+              .on("keydown", (e, d) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  e.shiftKey ? (B = d.id) : (A = d.id);
+                  draw();
+                }
+              });
+            nodes
+              .append("circle")
+              .attr("r", (d) => (d.id === A || d.id === B ? 7 : 4))
+              .attr("fill", (d) =>
+                d.id === A ? "#168a78" : d.id === B ? "#9467bd" : "#8ca8af",
+              );
+            nodes
+              .append("text")
+              .attr("x", 10)
+              .attr("y", 4)
+              .text((d) => d.id);
+            const lca = byId
+              .get(A)
+              .ancestors()
+              .find((n) => pathB.has(n.id));
+            $("ancestry-note").textContent =
+              A +
+              " / " +
+              B +
+              " · supplied common ancestor " +
+              lca.id +
+              ". Green and purple paths show ancestry. Matrix similarity is not used to reconstruct this tree.";
+          }
+          function drawSets(pair) {
+            $("shared-count").textContent = pair.intersection.length;
+            $("union-count").textContent = pair.union.length;
+            $("only-a-count").textContent = pair.onlyA.length;
+            $("distance-count").textContent = pair.hamming;
+            $("pair-info").textContent =
+              A +
+              " / " +
+              B +
+              " · dH = Σ |ai − bi| = " +
+              pair.hamming +
+              " · normalized dH = " +
+              pair.normalized.toFixed(4) +
+              " · Jaccard = " +
+              pair.jaccard.toFixed(4);
+            $("set-lists").replaceChildren();
+            [
+              ["Intersection A ∩ B", "intersection"],
+              ["Only A: A ∖ B", "onlyA"],
+              ["Only B: B ∖ A", "onlyB"],
+              ["Symmetric difference: A △ B", "xor"],
+            ].forEach(([name, key]) => {
+              const title = document.createElement("h3");
+              title.textContent = name + " (" + pair[key].length + ")";
+              $("set-lists").append(title);
+              if (!pair[key].length) {
+                $("set-lists").append(document.createTextNode("∅ · empty set"));
+                return;
+              }
+              pair[key].forEach((id) => {
+                const b = document.createElement("button");
+                b.className = "set-chip";
+                b.textContent = id;
+                b.onclick = () => inspect(id);
+                $("set-lists").append(b);
+              });
+            });
+          }
+          function draw() {
+            const { rows, columns, pair } = ordered();
+            visibleRows = rows;
+            visibleColumns = columns;
+            $("sample-a").value = A;
+            $("sample-b").value = B;
+            $("prevalence-value").textContent =
+              $("prevalence").value + " of 31";
+            $("matrix-summary").textContent =
+              "31 samples × " +
+              columns.length +
+              " visible / 42 total mutations · A " +
+              A +
+              " / B " +
+              B;
+            $("matrix-view").hidden = view !== "matrix";
+            $("distance-view").hidden = view !== "distance";
+            $("matrix-mode").classList.toggle("active-mode", view === "matrix");
+            $("distance-mode").classList.toggle(
+              "active-mode",
+              view === "distance",
+            );
+            $("matrix-mode").setAttribute(
+              "aria-pressed",
+              String(view === "matrix"),
+            );
+            $("distance-mode").setAttribute(
+              "aria-pressed",
+              String(view === "distance"),
+            );
+            drawMatrix(rows, columns);
+            if (view === "distance") drawDistances();
+            drawSets(pair);
+            drawTree();
+            inspect(activeMutation);
+            $("status").textContent =
+              "Ready · D3.js · 31 local samples · 42 annotations · binary/set/distance checks passed";
+          }
+          ["sample-a", "sample-b"].forEach(
+            (id) =>
+              ($(id).onchange = () => {
+                A = $("sample-a").value;
+                B = $("sample-b").value;
+                draw();
+              }),
+          );
+          ["row-order", "column-order", "operation", "show-bits"].forEach(
+            (id) => ($(id).onchange = draw),
+          );
+          ["search", "prevalence", "cell-size"].forEach(
+            (id) => ($(id).oninput = draw),
+          );
+          $("swap").onclick = () => {
+            [A, B] = [B, A];
+            draw();
+          };
+          $("matrix-mode").onclick = () => {
+            view = "matrix";
+            draw();
+          };
+          $("distance-mode").onclick = () => {
+            view = "distance";
+            draw();
+          };
+          $("reset").onclick = () => {
+            A = "S16";
+            B = "S31";
+            activeMutation = "M001";
+            view = "matrix";
+            $("row-order").value = "ancestry";
+            $("column-order").value = "origin";
+            $("operation").value = "all";
+            $("search").value = "";
+            $("prevalence").value = 0;
+            $("cell-size").value = 19;
+            $("show-bits").checked = true;
+            draw();
+          };
+          $("matrix-csv").onclick = () =>
+            save(
+              "newdirec-full-inheritance-matrix.csv",
+              "# INVENTED LOCAL DATA; FULL UNFILTERED MATRIX\nsample,parent," +
+                mutations.map((v) => v.id).join(",") +
+                "\n" +
+                samples
+                  .map((s) =>
+                    [
+                      s.id,
+                      s.parent || "",
+                      ...mutations.map((v) => Number(sets.get(s.id).has(v.id))),
+                    ].join(","),
+                  )
+                  .join("\n"),
+              "text/csv",
+            );
+          $("distance-csv").onclick = () =>
+            save(
+              "newdirec-hamming-distances.csv",
+              "# FULL 42-MUTATION UNIVERSE; RAW BIT DIFFERENCES\nsample," +
+                samples.map((s) => s.id).join(",") +
+                "\n" +
+                samples
+                  .map((s, i) => [s.id, ...distances[i]].join(","))
+                  .join("\n"),
+              "text/csv",
+            );
+          $("sets-json").onclick = () =>
+            save(
+              "newdirec-set-comparison.json",
+              JSON.stringify(
+                {
+                  source:
+                    "Invented module-local mutation sets; no shared clone identity",
+                  universe: mutations,
+                  comparison: compare(A, B),
+                  display: {
+                    operation: $("operation").value,
+                    search: $("search").value,
+                    minPrevalence: +$("prevalence").value,
+                    visibleMutationIds: visibleColumns.map((v) => v.id),
+                  },
+                },
+                null,
+                2,
+              ),
+              "application/json",
+            );
+          $("svg-export").onclick = () => {
+            let copy;
+            if (view === "distance") copy = $("distance-svg").cloneNode(true);
+            else {
+              const cell = 24,
+                w = 120 + visibleColumns.length * cell,
+                h = 135 + visibleRows.length * cell,
+                svg = d3
+                  .create("svg")
+                  .attr("viewBox", "0 0 " + w + " " + h)
+                  .attr("width", w)
+                  .attr("height", h);
+              svg
+                .append("rect")
+                .attr("width", w)
+                .attr("height", h)
+                .attr("fill", "white");
+              svg
+                .append("text")
+                .attr("x", 10)
+                .attr("y", 20)
+                .attr("font-size", 12)
+                .text(
+                  "Invented binary inheritance · " +
+                    visibleColumns.length +
+                    " displayed / 42 total mutations",
+                );
+              visibleColumns.forEach((v, j) =>
+                svg
+                  .append("text")
+                  .attr(
+                    "transform",
+                    "translate(" + (116 + j * cell) + ",96) rotate(-65)",
+                  )
+                  .attr("font-size", 10)
+                  .text(v.id),
+              );
+              visibleRows.forEach((s, i) => {
+                svg
+                  .append("text")
+                  .attr("x", 13)
+                  .attr("y", 120 + i * cell)
+                  .attr("font-size", 11)
+                  .text(s.id);
+                visibleColumns.forEach((v, j) => {
+                  const bit = sets.get(s.id).has(v.id);
+                  svg
+                    .append("rect")
+                    .attr("x", 105 + j * cell)
+                    .attr("y", 105 + i * cell)
+                    .attr("width", cell - 2)
+                    .attr("height", cell - 2)
+                    .attr("fill", bit ? v.color : "#edf2f3");
+                });
+              });
+              copy = svg.node();
+            }
+            copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+            save(
+              "newdirec-" + view + ".svg",
+              new XMLSerializer().serializeToString(copy),
+              "image/svg+xml",
+            );
+          };
+          window.newDirecMatrix = {
+            samples,
+            mutations,
+            sets,
+            distances,
+            compare,
+            validate,
+            get selection() {
+              return {
+                a: A,
+                b: B,
+                view,
+                visibleMutationIds: visibleColumns.map((v) => v.id),
+              };
+            },
+          };
+          draw();
+        } catch (error) {
+          document.getElementById("status").textContent =
+            "Unable to draw mutation explorer: " + error.message;
+          console.error(error);
+        }
+      }
+    </script>
+  </body>
+</html>

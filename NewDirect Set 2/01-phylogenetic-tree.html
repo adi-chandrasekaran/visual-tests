@@ -1,0 +1,1538 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BioScale Atlas · Radial lineage</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+        color: #213943;
+        background: #edf2f2;
+        --accent: #16796f;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+      }
+      button,
+      select,
+      input[type="search"] {
+        border: 1px solid #cfdbdd;
+        border-radius: 7px;
+        background: #fff;
+        padding: 8px 11px;
+        color: #29434c;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--accent);
+        background: #f1f8f6;
+      }
+      :focus-visible {
+        outline: 3px solid #36a898;
+        outline-offset: 3px;
+      }
+      header {
+        background: #102f36;
+        color: #fff;
+        padding: 24px 30px;
+      }
+      .eyebrow {
+        color: #8bc8bb;
+        font-size: 11px;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        font-weight: 700;
+      }
+      h1 {
+        margin: 8px 0;
+        font-size: clamp(23px, 2.5vw, 34px);
+        font-weight: 600;
+        letter-spacing: -0.7px;
+      }
+      header p {
+        margin: 0;
+        color: #b9d0d4;
+        font-size: 13px;
+      }
+      .topline {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 24px;
+      }
+      .badge {
+        border: 1px solid #42666a;
+        border-radius: 30px;
+        padding: 7px 13px;
+        color: #bce4d5;
+        font-size: 11px;
+        white-space: nowrap;
+      }
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        align-items: center;
+        background: #fff;
+        padding: 14px 24px;
+        border-bottom: 1px solid #d7e2e4;
+      }
+      .toolbar label {
+        font-size: 12px;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .toolbar input[type="search"] {
+        width: 170px;
+      }
+      input {
+        accent-color: var(--accent);
+      }
+      #search-note {
+        font-size: 12px;
+        color: #5c747c;
+      }
+      .workspace {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 310px;
+        margin: 20px;
+        gap: 18px;
+        align-items: start;
+      }
+      .card {
+        background: white;
+        border: 1px solid #d6e2e4;
+        border-radius: 11px;
+        overflow: hidden;
+      }
+      .figure-header {
+        padding: 16px 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        border-bottom: 1px solid #e6edee;
+      }
+      .figure-header strong {
+        font-size: 13px;
+      }
+      .figure-header span {
+        font-size: 11px;
+        color: #6a8289;
+      }
+      .zoom-controls {
+        display: flex;
+        gap: 5px;
+      }
+      .zoom-controls button {
+        padding: 5px 10px;
+      }
+      #chart {
+        position: relative;
+        background: #fcfdfd;
+      }
+      #tree {
+        width: 100%;
+        display: block;
+        touch-action: none;
+      }
+      .figure-footer {
+        border-top: 1px solid #e6edee;
+        padding: 12px 20px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        align-items: center;
+        font-size: 11px;
+        color: #637d85;
+      }
+      .figure-footer label {
+        display: inline-flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .figure-footer input {
+        width: 120px;
+      }
+      aside {
+        display: grid;
+        gap: 14px;
+      }
+      aside section {
+        padding: 18px;
+      }
+      h2 {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 1.4px;
+        color: #69828a;
+        margin: 0 0 14px;
+      }
+      h3 {
+        margin: 0 0 6px;
+        font-size: 22px;
+        font-weight: 600;
+      }
+      .muted {
+        color: #6b8088;
+        font-size: 12px;
+        line-height: 1.6;
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin-top: 15px;
+      }
+      .metric {
+        background: #f2f7f6;
+        border-radius: 7px;
+        padding: 10px;
+      }
+      .metric b {
+        display: block;
+        font-size: 20px;
+        font-weight: 600;
+      }
+      .metric span {
+        font-size: 10px;
+        color: #637c83;
+      }
+      .lineage-list {
+        display: grid;
+        gap: 8px;
+      }
+      .lineage-list button {
+        display: flex;
+        align-items: center;
+        text-align: left;
+        gap: 9px;
+        padding: 8px;
+        font-size: 12px;
+      }
+      .swatch {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        display: inline-block;
+        flex: 0 0 auto;
+      }
+      .lineage-list small {
+        margin-left: auto;
+        color: #70878d;
+      }
+      .ring-key {
+        margin-top: 13px;
+        font-size: 11px;
+      }
+      .gradient {
+        height: 7px;
+        border-radius: 4px;
+        margin: 6px 0 4px;
+      }
+      .range {
+        display: flex;
+        justify-content: space-between;
+        color: #72868c;
+        font-size: 10px;
+      }
+      .path {
+        font-size: 11px;
+        line-height: 1.7;
+        color: #4d6870;
+        margin-top: 12px;
+        overflow-wrap: anywhere;
+      }
+      #tooltip {
+        position: absolute;
+        max-width: 230px;
+        pointer-events: none;
+        background: #12343b;
+        color: #f2faf8;
+        padding: 10px 12px;
+        border-radius: 7px;
+        font-size: 11px;
+        line-height: 1.7;
+        box-shadow: 0 4px 20px #12343b26;
+        z-index: 2;
+      }
+      #tooltip[hidden] {
+        display: none;
+      }
+      .branch {
+        fill: none;
+        stroke-linecap: round;
+      }
+      .tree-label {
+        font-size: 8px;
+        fill: #4e6670;
+        cursor: pointer;
+      }
+      .node {
+        cursor: pointer;
+      }
+      .node:focus {
+        outline: none;
+        stroke: #173c43;
+        stroke-width: 3px;
+      }
+      .ring-segment {
+        cursor: pointer;
+      }
+      .guide {
+        fill: none;
+        stroke: #e5edef;
+        stroke-dasharray: 2 5;
+      }
+      .leader {
+        stroke: #dce6e8;
+        stroke-width: 0.6px;
+        stroke-dasharray: 2 3;
+      }
+      .clade-title {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 1.5px;
+      }
+      #status {
+        padding: 0 24px 20px;
+        color: #657f86;
+        font-size: 11px;
+      }
+      .guide-copy {
+        margin: 0;
+        font-size: 12px;
+        line-height: 1.7;
+        color: #5e7780;
+      }
+      #export {
+        width: 100%;
+        margin-top: 14px;
+        font-size: 12px;
+      }
+      @media (min-width: 1650px) {
+        .workspace {
+          max-width: 1600px;
+          margin-inline: auto;
+        }
+      }
+      @media (max-width: 950px) {
+        .workspace {
+          grid-template-columns: 1fr;
+          margin: 12px;
+        }
+        aside {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 540px) {
+        header {
+          padding: 20px;
+        }
+        .badge {
+          display: none;
+        }
+        .toolbar {
+          padding: 12px;
+          gap: 10px;
+        }
+        aside {
+          grid-template-columns: 1fr;
+        }
+        .figure-header {
+          flex-wrap: wrap;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      #bc-context {
+        margin: 16px 20px;
+        padding: 18px;
+        background: #fff;
+        border: 1px solid #d3e1e3;
+        border-left: 5px solid var(--bc-color, #64748b);
+        border-radius: 10px;
+        color: #29414a;
+        font:
+          13px/1.6 system-ui,
+          sans-serif;
+      }
+      #bc-context h2 {
+        font-size: 18px;
+        letter-spacing: 0;
+        text-transform: none;
+        margin: 0 0 6px;
+        color: #173e46;
+      }
+      #bc-context p {
+        margin: 5px 0;
+        max-width: 1100px;
+      }
+      #bc-controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+        margin: 12px 0;
+      }
+      #bc-context label {
+        display: grid;
+        gap: 4px;
+        font-size: 12px;
+      }
+      #bc-context select,
+      #bc-context button {
+        font: inherit;
+        max-width: 100%;
+        padding: 8px;
+        border: 1px solid #cadcde;
+        border-radius: 5px;
+        background: #fff;
+        color: #29414a;
+      }
+      #bc-context button {
+        cursor: pointer;
+      }
+      #bc-context button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      #bc-context :focus-visible {
+        outline: 3px solid #168a78;
+        outline-offset: 2px;
+      }
+      #bc-lineage {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      #bc-lineage button[aria-pressed="true"] {
+        font-weight: 700;
+        outline: 2px solid var(--bc-color);
+      }
+      #bc-record {
+        overflow-wrap: anywhere;
+      }
+      @media (max-width: 540px) {
+        #bc-context {
+          margin: 12px;
+          padding: 14px;
+        }
+      }
+    </style>
+    <section
+      id="bc-context"
+      aria-label="Fictional breast tumour clone identity"
+    >
+      <h2>BC-DEMO-01 · fictional breast epithelial tumour lineage</h2>
+      <p>
+        <strong>Founder BC-00:</strong> an invented mammary epithelial tumour
+        clone, not a real cell line or patient. BC-01 and BC-02 descend from
+        BC-00; BC-03 descends from BC-01. These are fixed illustrative records,
+        not predictions or biological evidence.
+      </p>
+      <div id="bc-controls">
+        <label>Selected clone<select id="bc-clone"></select></label
+        ><label>Observation<select id="bc-time"></select></label
+        ><button id="bc-parent" type="button">Go to parent</button>
+      </div>
+      <div id="bc-record" role="status" aria-live="polite"></div>
+      <div id="bc-lineage" aria-label="Clone colours and lineage"></div>
+      <p>
+        T0–T3 are ordered snapshots, not elapsed biological time. Changing
+        context reloads this standalone file and resets its view controls.
+        Pre-emergence clones cannot be selected. Genomic and protein annotations
+        are independently authored; no causal structure or phenotype is
+        inferred.
+      </p>
+    </section>
+    <script>
+      /* BC-DEMO-01 / NewDirect Set 2 v1. Identical embedded records in all four standalone files.
+   No external data module is needed for file://. A future launcher must reference these
+   files directly, never duplicate their implementation. */
+      (() => {
+        "use strict";
+        const clones = [
+          {
+            id: "BC-00",
+            name: "Founder",
+            parent: null,
+            birth: 0,
+            color: "#64748B",
+            length: 0,
+          },
+          {
+            id: "BC-01",
+            name: "Descendant A",
+            parent: "BC-00",
+            birth: 1,
+            color: "#168A78",
+            length: 0.04,
+          },
+          {
+            id: "BC-02",
+            name: "Descendant B",
+            parent: "BC-00",
+            birth: 1,
+            color: "#9467BD",
+            length: 0.06,
+          },
+          {
+            id: "BC-03",
+            name: "Descendant A1",
+            parent: "BC-01",
+            birth: 2,
+            color: "#D58A35",
+            length: 0.03,
+          },
+        ];
+        const variants = [
+          {
+            id: "DEMO-V0",
+            clone: "BC-00",
+            observation: 0,
+            chr: "chr1",
+            position: 24000,
+            ref: "A",
+            alt: "G",
+            protein: "SYN-P1",
+            residue: 12,
+            amino: "H",
+          },
+          {
+            id: "DEMO-V1",
+            clone: "BC-01",
+            observation: 1,
+            chr: "chr1",
+            position: 24078,
+            ref: "C",
+            alt: "T",
+            protein: "SYN-P1",
+            residue: 38,
+            amino: "V",
+          },
+          {
+            id: "DEMO-V2",
+            clone: "BC-02",
+            observation: 1,
+            chr: "chr1",
+            position: 24186,
+            ref: "G",
+            alt: "A",
+            protein: "SYN-P1",
+            residue: 74,
+            amino: "K",
+          },
+          {
+            id: "DEMO-V3",
+            clone: "BC-03",
+            observation: 2,
+            chr: "chr1",
+            position: 24300,
+            ref: "T",
+            alt: "C",
+            protein: "SYN-P1",
+            residue: 112,
+            amino: "S",
+          },
+        ];
+        const clone = (id) => clones.find((c) => c.id === id);
+        const path = (id) => {
+          const p = [];
+          for (let c = clone(id); c; c = clone(c.parent)) p.unshift(c);
+          return p;
+        };
+        const available = (id, t) => !!clone(id) && t >= clone(id).birth;
+        const inherited = (id, t) =>
+          available(id, t)
+            ? variants.filter(
+                (v) =>
+                  v.observation <= t && path(id).some((c) => c.id === v.clone),
+              )
+            : [];
+        const params = new URLSearchParams(location.search);
+        const selected = clone(params.get("clone")) || clones[0];
+        const raw = Number(params.get("observation") ?? 3);
+        const observation = Math.max(
+          selected.birth,
+          Math.min(3, Number.isInteger(raw) ? raw : 3),
+        );
+        const sequence = (id, t) => {
+          const seq = Array.from(
+            { length: 145 },
+            (_, i) => "KRYESLNGVTFAID"[(i * 5) % 14],
+          );
+          inherited(id, t).forEach((v) => (seq[v.residue - 1] = v.amino));
+          return seq.join("");
+        };
+        const active = clones.filter((c) => available(c.id, observation));
+        window.BCND2 = {
+          dataset: "BC-DEMO-01",
+          version: 1,
+          clones,
+          variants,
+          clone,
+          path,
+          available,
+          inherited,
+          sequence,
+          selected,
+          observation,
+          active,
+        };
+        const picker = document.getElementById("bc-clone"),
+          time = document.getElementById("bc-time");
+        clones.forEach((c) => {
+          const o = new Option(c.id + " · " + c.name, c.id);
+          o.disabled = !available(c.id, observation);
+          picker.add(o);
+        });
+        for (let t = 0; t < 4; t++) {
+          const o = new Option("T" + t, String(t));
+          o.disabled = t < selected.birth;
+          time.add(o);
+        }
+        picker.value = selected.id;
+        time.value = String(observation);
+        const navigate = (id, t) => {
+          const url = new URL(location.href);
+          url.searchParams.set("clone", id);
+          url.searchParams.set("observation", t);
+          location.href = url.href;
+        };
+        picker.onchange = () => navigate(picker.value, observation);
+        time.onchange = () => navigate(selected.id, time.value);
+        const parent = document.getElementById("bc-parent");
+        parent.disabled = !selected.parent;
+        parent.onclick = () => navigate(selected.parent, observation);
+        const panel = document.getElementById("bc-context");
+        panel.style.setProperty("--bc-color", selected.color);
+        document.getElementById("bc-record").textContent =
+          selected.id +
+          " · " +
+          selected.name +
+          " · T" +
+          observation +
+          " · ancestry: " +
+          path(selected.id)
+            .map((c) => c.id)
+            .join(" → ") +
+          " · inherited variants: " +
+          inherited(selected.id, observation)
+            .map((v) => v.id)
+            .join(", ");
+        clones.forEach((c) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.textContent =
+            (c.parent ? c.parent + " → " : "") + c.id + " · " + c.name;
+          b.style.borderLeft = "5px solid " + c.color;
+          b.setAttribute("aria-pressed", String(c.id === selected.id));
+          b.disabled = !available(c.id, observation);
+          b.onclick = () => navigate(c.id, observation);
+          document.getElementById("bc-lineage").append(b);
+        });
+      })();
+    </script>
+
+    <header>
+      <div class="topline">
+        <div>
+          <div class="eyebrow">BioScale / NewDirect Set 2 01</div>
+          <h1>Phylogenetic lineage atlas</h1>
+          <p>
+            Ancestry, divergence, and clone attributes in one annotated radial
+            view.
+          </p>
+        </div>
+        <span class="badge">LOCAL DEMO DATA · D3.js</span>
+      </div>
+    </header>
+    <div class="toolbar" aria-label="Tree controls">
+      <label
+        >Find clone
+        <input
+          id="search"
+          type="search"
+          placeholder="e.g. BC-03"
+          aria-label="Find clone or ancestor" /></label
+      ><span id="search-note" role="status"></span>
+      <label
+        >Lineage
+        <select id="lineage">
+          <option value="all">All lineages</option>
+        </select></label
+      >
+      <label
+        >Branch scale
+        <select id="scale">
+          <option value="distance">Synthetic divergence</option>
+          <option value="topology">Topology only</option>
+        </select></label
+      >
+      <label><input id="labels" type="checkbox" checked /> Labels</label
+      ><label
+        ><input id="rings" type="checkbox" checked /> Annotation rings</label
+      >
+    </div>
+    <div class="workspace">
+      <section class="card" aria-label="Radial tree figure">
+        <div class="figure-header">
+          <div>
+            <strong>Clone-associated sample atlas</strong
+            ><span> · BC-DEMO-01</span>
+          </div>
+          <div class="zoom-controls">
+            <button id="zoom-out" aria-label="Zoom out">−</button
+            ><button id="zoom-in" aria-label="Zoom in">+</button
+            ><button id="reset">Reset</button>
+          </div>
+        </div>
+        <div id="chart">
+          <svg
+            id="tree"
+            viewBox="0 0 1040 1040"
+            role="img"
+            aria-labelledby="tree-title tree-desc"
+          >
+            <title id="tree-title">Annotated radial clone lineage tree</title>
+            <desc id="tree-desc">
+              Clone ancestry with repeated illustrative sample tips, synthetic
+              divergence branch lengths, and rings for state, mutation burden,
+              and observation index. Select branches, nodes, labels, or rings to
+              inspect ancestry.
+            </desc>
+          </svg>
+          <div id="tooltip" hidden></div>
+        </div>
+        <div class="figure-footer">
+          <label
+            >Rotate
+            <input
+              id="rotation"
+              type="range"
+              min="-180"
+              max="180"
+              value="0"
+              aria-label="Rotate tree"
+            /><output id="angle">0°</output></label
+          ><span id="scale-note"
+            >Radius: cumulative synthetic divergence units</span
+          ><span>Scroll to zoom · drag to pan</span>
+        </div>
+      </section>
+      <aside>
+        <section class="card" id="inspector" aria-live="polite">
+          <h2>Selection / Ancestry</h2>
+          <h3 id="selected-name">Common ancestor</h3>
+          <div class="muted" id="selected-subtitle">
+            Root of the synthetic population
+          </div>
+          <div class="metrics">
+            <div class="metric">
+              <b id="descendants">—</b><span>sample tips in subtree</span>
+            </div>
+            <div class="metric">
+              <b id="divergence">0.000</b><span>root divergence</span>
+            </div>
+            <div class="metric">
+              <b id="burden">—</b><span>mutation burden</span>
+            </div>
+            <div class="metric">
+              <b id="day">—</b><span>observation index</span>
+            </div>
+          </div>
+          <div id="annotation" class="muted" style="margin-top: 12px">
+            Click a node or ring to inspect a clone or ancestral subtree.
+          </div>
+          <div class="path" id="ancestry">Founder</div>
+          <button id="clear">Clear selection</button>
+        </section>
+        <section class="card">
+          <h2>Lineage groups</h2>
+          <div id="legend" class="lineage-list"></div>
+          <p class="muted">
+            Colour identifies lineage, not evolutionary distance. Click a group
+            to inspect its ancestor.
+          </p>
+        </section>
+        <section class="card">
+          <h2>Annotation rings · inside → out</h2>
+          <div class="ring-key">
+            <b>01 / Clone state</b>
+            <div
+              id="state-legend"
+              style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px"
+            ></div>
+          </div>
+          <div class="ring-key">
+            <b>02 / Mutation burden</b>
+            <div
+              class="gradient"
+              style="
+                background: linear-gradient(90deg, #fff7bc, #d95f0e, #662506);
+              "
+            ></div>
+            <div class="range">
+              <span>1 variant</span><span>3 variants</span>
+            </div>
+          </div>
+          <div class="ring-key">
+            <b>03 / Observation index</b>
+            <div
+              class="gradient"
+              style="
+                background: linear-gradient(90deg, #e0ecf4, #9ebcda, #8856a7);
+              "
+            ></div>
+            <div class="range"><span>T0</span><span>T3</span></div>
+          </div>
+        </section>
+        <section class="card">
+          <h2>Reading the atlas</h2>
+          <p class="guide-copy">
+            The centre is the common ancestor. Splits mark ancestral branching.
+            Outer labels identify repeated illustrative samples, not additional
+            clones. Internal BC nodes preserve clone ancestry. Rings repeat the
+            corresponding clone record.
+          </p>
+          <p class="muted">
+            Placeholder topology, branch lengths, states, variants, and dates
+            are invented. No biological inference or calibration is implied.
+          </p>
+          <button id="export">Download SVG figure</button>
+          <p class="muted">
+            Keyboard: Tab to nodes; Enter or Space to inspect.
+          </p>
+        </section>
+        <section class="card">
+          <h2>Rooted-tree mathematics</h2>
+          <label class="muted"
+            >Node A
+            <select
+              id="math-a"
+              style="width: 100%; margin: 6px 0 12px"
+            ></select></label
+          ><label class="muted"
+            >Node B
+            <select id="math-b" style="width: 100%; margin: 6px 0 12px"></select
+          ></label>
+          <div id="tree-math" class="muted" aria-live="polite"></div>
+          <label class="muted"
+            ><input id="probability-labels" type="checkbox" /> Show invented
+            probabilities along selected paths</label
+          >
+          <div id="probability-math" class="muted" aria-live="polite"></div>
+          <p class="muted">
+            Ancestor-of defines a partial order. Weighted path distance sums the
+            supplied nonnegative edge lengths on the unique undirected path.
+            Branch probabilities below are deliberately invented conditional
+            weights—not confidence values or biological estimates.
+          </p>
+        </section>
+      </aside>
+    </div>
+    <p id="status" role="status">
+      Loading D3.js… Internet access is required for the library.
+    </p>
+    <script
+      src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"
+      onerror="document.getElementById('status').textContent='D3.js could not load. Check internet access and preview script permissions.'"
+    ></script>
+    <script>
+      if (window.d3) {
+        try {
+          const BC = window.BCND2;
+          const groups = BC.active.map((c) => ({
+            id: c.id,
+            name: c.name,
+            color: c.color,
+            driver:
+              "Inherited " +
+              BC.inherited(c.id, BC.observation)
+                .map((v) => v.id)
+                .join(", "),
+          }));
+          const stateColors = {
+            Founder: "#64748B",
+            "Descendant A": "#168A78",
+            "Descendant B": "#9467BD",
+            "Descendant A1": "#D58A35",
+          };
+          // 32 illustrative sample tips per available clone preserve the dense atlas.
+          // Samples are repeated displays of a clone record, not extra inferred clones.
+          function buildClone(c) {
+            return {
+              name: c.id,
+              group: c.id,
+              isClone: true,
+              length: c.length,
+              state: c.name,
+              burden: BC.inherited(c.id, BC.observation).length,
+              day: BC.observation,
+              children: [
+                ...Array.from({ length: 32 }, (_, i) => ({
+                  name: c.id + "/S" + String(i + 1).padStart(2, "0"),
+                  group: c.id,
+                  length: 0.001 + i * 0.0001,
+                  state: c.name,
+                  burden: BC.inherited(c.id, BC.observation).length,
+                  day: BC.observation,
+                })),
+                ...BC.active.filter((d) => d.parent === c.id).map(buildClone),
+              ],
+            };
+          }
+          const data = buildClone(BC.clones[0]);
+          const root = d3.hierarchy(data);
+          // Authored toy conditional branch probabilities, never estimated from data.
+          root.eachBefore((node, index) => {
+            if (!node.children) return;
+            const weights = node.children.map(
+                (_, i) =>
+                  1 + ((node.depth * 3 + i * 2 + node.data.name.length) % 7),
+              ),
+              sum = weights.reduce((a, b) => a + b, 0);
+            node.children.forEach(
+              (child, i) => (child.demoProbability = weights[i] / sum),
+            );
+          });
+          root.eachBefore(
+            (node) =>
+              (node.pathProbability = node.parent
+                ? node.parent.pathProbability * node.demoProbability
+                : 1),
+          );
+          const splitSums = root
+            .descendants()
+            .filter((n) => n.children)
+            .map((n) =>
+              n.children.reduce((sum, c) => sum + c.demoProbability, 0),
+            );
+          if (
+            splitSums.some((sum) => Math.abs(sum - 1) > 1e-12) ||
+            Math.abs(
+              root.leaves().reduce((sum, n) => sum + n.pathProbability, 0) - 1,
+            ) > 1e-12
+          )
+            throw Error("Invented branch probabilities are not normalized.");
+          d3
+            .cluster()
+            .size([Math.PI * 2, 1])
+            .separation((a, b) => (a.parent === b.parent ? 1 : 1.15))(root);
+          root.eachBefore((node) => {
+            node.divergence =
+              (node.parent ? node.parent.divergence : 0) + node.data.length;
+          });
+          const maxDistance = d3.max(root, (node) => node.divergence);
+          const leaves = root.leaves();
+          const svg = d3.select("#tree");
+          const zoomLayer = svg.append("g").attr("class", "zoom-layer");
+          const centre = zoomLayer
+            .append("g")
+            .attr("transform", "translate(520,520)");
+          const drawing = centre.append("g").attr("class", "drawing");
+          const color = (node) =>
+            groups.find((group) => group.id === node.data.group)?.color ||
+            "#536970";
+          const radius = (node) =>
+            document.getElementById("scale").value === "distance"
+              ? (node.divergence / maxDistance) * 300
+              : node.y * 300;
+          const polar = (angle, r) => [
+            Math.sin(angle) * r,
+            -Math.cos(angle) * r,
+          ];
+          const linePath = (link) => {
+            const s = link.source,
+              t = link.target,
+              sr = radius(s),
+              tr = radius(t);
+            const start = polar(s.x, sr),
+              bend = polar(t.x, sr),
+              end = polar(t.x, tr);
+            return (
+              "M" +
+              start +
+              (sr > 0
+                ? "A" +
+                  sr +
+                  "," +
+                  sr +
+                  " 0 " +
+                  (Math.abs(t.x - s.x) > Math.PI ? 1 : 0) +
+                  "," +
+                  (t.x > s.x ? 1 : 0) +
+                  " " +
+                  bend
+                : "") +
+              "L" +
+              end
+            );
+          };
+          const guides = drawing.append("g").attr("class", "guides");
+          const links = drawing
+            .append("g")
+            .selectAll("path")
+            .data(root.links())
+            .join("path")
+            .attr("class", "branch")
+            .attr("stroke", (d) => color(d.target))
+            .attr("stroke-width", 1.25)
+            .style("cursor", "pointer");
+          const leaders = drawing
+            .append("g")
+            .selectAll("line")
+            .data(leaves)
+            .join("line")
+            .attr("class", "leader");
+          const nodeLayer = drawing.append("g");
+          const nodes = nodeLayer
+            .selectAll("circle")
+            .data(root.descendants())
+            .join("circle")
+            .attr("class", "node")
+            .attr("r", (d) => (d === root ? 4.5 : d.children ? 2.2 : 2.5))
+            .attr("fill", color)
+            .attr("stroke", "white")
+            .attr("stroke-width", 0.8)
+            .attr("tabindex", 0)
+            .attr("role", "button")
+            .attr("aria-label", (d) => "Inspect " + d.data.name);
+          const ringLayer = drawing
+            .append("g")
+            .attr("class", "annotation-rings");
+          const burdenColor = d3
+            .scaleSequential(d3.interpolateYlOrBr)
+            .domain([1, 3]);
+          const dayColor = d3
+            .scaleSequential(d3.interpolateBuPu)
+            .domain([0, 3]);
+          const arc = d3.arc();
+          const halfCell = (Math.PI / leaves.length) * 0.78;
+          const ringDefs = [
+            { r: 321, fill: (d) => stateColors[d.data.state], name: "State" },
+            { r: 341, fill: (d) => burdenColor(d.data.burden), name: "Burden" },
+            {
+              r: 361,
+              fill: (d) => dayColor(d.data.day),
+              name: "Observation index",
+            },
+          ];
+          ringDefs.forEach((ring) => {
+            ringLayer
+              .append("g")
+              .selectAll("path")
+              .data(leaves)
+              .join("path")
+              .attr("class", "ring-segment")
+              .attr("d", (d) =>
+                arc({
+                  innerRadius: ring.r,
+                  outerRadius: ring.r + 16,
+                  startAngle: d.x - halfCell,
+                  endAngle: d.x + halfCell,
+                }),
+              )
+              .attr("fill", ring.fill)
+              .attr("data-ring", ring.name)
+              .on("click", (_, d) => select(d))
+              .on("pointerenter", showTooltip)
+              .on("pointermove", moveTooltip)
+              .on("pointerleave", hideTooltip);
+          });
+          const labels = drawing
+            .append("g")
+            .selectAll("text")
+            .data(leaves)
+            .join("text")
+            .attr("class", "tree-label")
+            .attr("dy", ".32em")
+            .attr(
+              "transform",
+              (d) =>
+                "rotate(" +
+                ((d.x * 180) / Math.PI - 90) +
+                ") translate(390,0)" +
+                (d.x >= Math.PI ? " rotate(180)" : ""),
+            )
+            .attr("text-anchor", (d) => (d.x < Math.PI ? "start" : "end"))
+            .text((d) => d.data.name)
+            .on("click", (_, d) => select(d));
+          const groupArc = drawing.append("g");
+          groups.forEach((group) => {
+            const node = root
+              .descendants()
+              .find((n) => n.data.name === group.id);
+            const terminal = leaves.filter((n) => n.data.group === group.id),
+              start = terminal[0].x - halfCell,
+              end = terminal.at(-1).x + halfCell;
+            groupArc
+              .append("path")
+              .attr(
+                "d",
+                arc({
+                  innerRadius: 459,
+                  outerRadius: 465,
+                  startAngle: start,
+                  endAngle: end,
+                }),
+              )
+              .attr("fill", color(node));
+            const middle = (start + end) / 2,
+              point = polar(middle, 487);
+            groupArc
+              .append("text")
+              .attr("class", "clade-title")
+              .attr("x", point[0])
+              .attr("y", point[1])
+              .attr("text-anchor", "middle")
+              .attr("fill", color(node))
+              .text("LINEAGE " + node.data.group);
+          });
+          let selected = null;
+          const tooltip = document.getElementById("tooltip");
+          function showTooltip(event, node) {
+            tooltip.replaceChildren();
+            const title = document.createElement("strong");
+            title.textContent = node.data.name;
+            const text = node.children
+              ? node.leaves().length + " illustrative sample tips in subtree"
+              : node.data.state +
+                " · " +
+                node.data.burden +
+                " variants · T" +
+                node.data.day;
+            tooltip.append(
+              title,
+              document.createElement("br"),
+              document.createTextNode(text),
+            );
+            tooltip.hidden = false;
+            moveTooltip(event);
+          }
+          function moveTooltip(event) {
+            const box = document
+              .getElementById("chart")
+              .getBoundingClientRect();
+            tooltip.style.left =
+              Math.max(
+                0,
+                Math.min(box.width - 235, event.clientX - box.left + 16),
+              ) + "px";
+            tooltip.style.top =
+              Math.max(0, event.clientY - box.top + 16) + "px";
+          }
+          function hideTooltip() {
+            tooltip.hidden = true;
+          }
+          nodes
+            .on("click", (_, d) => select(d))
+            .on("keydown", (event, d) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                select(d);
+              }
+            })
+            .on("pointerenter", showTooltip)
+            .on("pointermove", moveTooltip)
+            .on("pointerleave", hideTooltip);
+          links.on("click", (_, d) => select(d.target));
+          function updateEmphasis() {
+            const filter = document.getElementById("lineage").value;
+            const query = document
+              .getElementById("search")
+              .value.trim()
+              .toLowerCase();
+            const matches = leaves.filter(
+              (d) =>
+                (!query || d.data.name.toLowerCase().includes(query)) &&
+                (filter === "all" || d.data.group === filter),
+            );
+            const relevant = new Set(matches.flatMap((d) => d.ancestors()));
+            const selectedSet = selected
+              ? new Set([...selected.descendants(), ...selected.ancestors()])
+              : null;
+            const opacity = (d) =>
+              !relevant.has(d)
+                ? 0.07
+                : selectedSet && !selectedSet.has(d)
+                  ? 0.22
+                  : 1;
+            links
+              .attr("opacity", (d) => opacity(d.target))
+              .attr("stroke-width", (d) =>
+                selected && selected.ancestors().includes(d.target)
+                  ? 2.5
+                  : 1.25,
+              );
+            nodes
+              .attr("opacity", opacity)
+              .attr("r", (d) =>
+                d === selected ? 5 : d === root ? 4.5 : d.children ? 2.2 : 2.5,
+              );
+            labels
+              .attr("opacity", opacity)
+              .attr("font-weight", (d) => (d === selected ? 800 : 400));
+            ringLayer.selectAll("path").attr("opacity", opacity);
+            leaders.attr("opacity", opacity);
+            document.getElementById("search-note").textContent =
+              matches.length + " / " + leaves.length + " sample tips";
+          }
+          function select(node) {
+            selected = node;
+            const d = node || root,
+              group = groups.find((group) => group.id === d.data.group);
+            document.getElementById("selected-name").textContent = d.data.name;
+            document.getElementById("selected-subtitle").textContent = group
+              ? "Lineage " + group.id + " · " + group.name
+              : "Root of the synthetic population";
+            document.getElementById("descendants").textContent =
+              d.leaves().length;
+            document.getElementById("divergence").textContent =
+              d.divergence.toFixed(3);
+            document.getElementById("burden").textContent =
+              d.data.burden ?? "—";
+            document.getElementById("day").textContent = "T" + d.data.day;
+            document.getElementById("annotation").textContent = d.children
+              ? "Recorded clone node. Its sample tips repeat the same inherited annotations; they are not separate clones."
+              : d.data.state +
+                " state · " +
+                group.driver +
+                ". These are synthetic attributes.";
+            document.getElementById("ancestry").textContent = d
+              .ancestors()
+              .reverse()
+              .map((n) => n.data.name)
+              .join(" → ");
+            updateEmphasis();
+          }
+          function layout() {
+            links.attr("d", linePath);
+            nodes
+              .attr("cx", (d) => polar(d.x, radius(d))[0])
+              .attr("cy", (d) => polar(d.x, radius(d))[1]);
+            leaders
+              .attr("x1", (d) => polar(d.x, radius(d) + 4)[0])
+              .attr("y1", (d) => polar(d.x, radius(d) + 4)[1])
+              .attr("x2", (d) => polar(d.x, 316)[0])
+              .attr("y2", (d) => polar(d.x, 316)[1]);
+            const distance =
+              document.getElementById("scale").value === "distance";
+            const ticks = distance
+              ? d3.ticks(0, maxDistance, 5).filter((d) => d > 0)
+              : [];
+            guides
+              .selectAll("circle")
+              .data(ticks)
+              .join("circle")
+              .attr("class", "guide")
+              .attr("r", (d) => (d / maxDistance) * 300);
+            guides
+              .selectAll("text")
+              .data(ticks)
+              .join("text")
+              .attr("y", (d) => (-d / maxDistance) * 300 + 9)
+              .attr("x", 5)
+              .attr("fill", "#8ca0a5")
+              .attr("font-size", 7)
+              .text((d) => d.toFixed(2));
+            document.getElementById("scale-note").textContent = distance
+              ? "Radius: cumulative synthetic divergence units"
+              : "Topology mode: branch lengths have no distance meaning";
+            updateProbabilityLabels();
+          }
+          const zoom = d3
+            .zoom()
+            .scaleExtent([0.65, 8])
+            .on("zoom", (event) => {
+              zoomLayer.attr("transform", event.transform);
+              hideTooltip();
+            });
+          svg.call(zoom).on("dblclick.zoom", null);
+          document.getElementById("zoom-in").onclick = () =>
+            svg.call(zoom.scaleBy, 1.3);
+          document.getElementById("zoom-out").onclick = () =>
+            svg.call(zoom.scaleBy, 1 / 1.3);
+          document.getElementById("rotation").oninput = (event) => {
+            drawing.attr("transform", "rotate(" + event.target.value + ")");
+            document.getElementById("angle").textContent =
+              event.target.value + "°";
+          };
+          document.getElementById("scale").onchange = layout;
+          document.getElementById("search").oninput = updateEmphasis;
+          document.getElementById("search").onkeydown = (event) => {
+            if (event.key !== "Enter") return;
+            const query = event.target.value.trim().toLowerCase();
+            const node = root
+              .descendants()
+              .find((d) => d.data.name.toLowerCase() === query);
+            if (node) {
+              document.getElementById("lineage").value = "all";
+              if (node.children) event.target.value = "";
+              select(node);
+            }
+          };
+          document.getElementById("lineage").onchange = () => {
+            selected = null;
+            select(null);
+          };
+          document.getElementById("labels").onchange = (event) =>
+            labels.attr("display", event.target.checked ? null : "none");
+          document.getElementById("rings").onchange = (event) =>
+            ringLayer.attr("display", event.target.checked ? null : "none");
+          document.getElementById("clear").onclick = () => select(null);
+          document.getElementById("reset").onclick = () => {
+            document.getElementById("search").value = "";
+            document.getElementById("lineage").value = "all";
+            document.getElementById("scale").value = "distance";
+            ["labels", "rings"].forEach((id) => {
+              document.getElementById(id).checked = true;
+            });
+            labels.attr("display", null);
+            ringLayer.attr("display", null);
+            document.getElementById("rotation").value = 0;
+            document.getElementById("angle").textContent = "0°";
+            drawing.attr("transform", null);
+            svg.call(zoom.transform, d3.zoomIdentity);
+            layout();
+            select(null);
+          };
+          groups.forEach((group) => {
+            const button = document.createElement("button");
+            const swatch = document.createElement("i");
+            swatch.className = "swatch";
+            swatch.style.background = group.color;
+            const count = document.createElement("small");
+            count.textContent = "32 sample tips";
+            button.append(
+              swatch,
+              document.createTextNode(group.id + " · " + group.name),
+              count,
+            );
+            button.onclick = () => {
+              document.getElementById("search").value = "";
+              document.getElementById("lineage").value = group.id;
+              select(root.descendants().find((n) => n.data.name === group.id));
+            };
+            document.getElementById("legend").appendChild(button);
+          });
+          Object.entries(stateColors).forEach(([state, color]) => {
+            const item = document.createElement("span");
+            const dot = document.createElement("i");
+            dot.className = "swatch";
+            dot.style.background = color;
+            item.append(dot, document.createTextNode(" " + state));
+            document.getElementById("state-legend").appendChild(item);
+          });
+          document.getElementById("export").onclick = () => {
+            const copy = svg.node().cloneNode(true);
+            copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+            copy.setAttribute("width", "1040");
+            copy.setAttribute("height", "1040");
+            copy.style.background = "#fcfdfd";
+            const style = document.createElementNS(
+              "http://www.w3.org/2000/svg",
+              "style",
+            );
+            style.textContent = document.querySelector("style").textContent;
+            copy.insertBefore(style, copy.firstChild);
+            copy.querySelector(".zoom-layer").removeAttribute("transform");
+            const url = URL.createObjectURL(
+              new Blob([new XMLSerializer().serializeToString(copy)], {
+                type: "image/svg+xml",
+              }),
+            );
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "bioscale-synthetic-radial-lineage.svg";
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+          };
+
+          const probabilityLayer = drawing
+            .append("g")
+            .attr("class", "demo-probabilities");
+          function updateProbabilityLabels() {
+            const a = root
+                .descendants()
+                .find(
+                  (n) =>
+                    n.data.name === document.getElementById("math-a").value,
+                ),
+              b = root
+                .descendants()
+                .find(
+                  (n) =>
+                    n.data.name === document.getElementById("math-b").value,
+                );
+            if (!a || !b) return;
+            const selectedNodes = [
+              ...new Set([...a.ancestors(), ...b.ancestors()]),
+            ].filter((n) => n.parent);
+            probabilityLayer
+              .selectAll("text")
+              .data(
+                document.getElementById("probability-labels").checked
+                  ? selectedNodes
+                  : [],
+              )
+              .join("text")
+              .attr(
+                "x",
+                (n) => polar(n.x, (radius(n) + radius(n.parent)) / 2)[0],
+              )
+              .attr(
+                "y",
+                (n) => polar(n.x, (radius(n) + radius(n.parent)) / 2)[1],
+              )
+              .attr("font-size", 7)
+              .attr("fill", "#193e47")
+              .attr("paint-order", "stroke")
+              .attr("stroke", "white")
+              .attr("stroke-width", 2)
+              .text((n) => n.demoProbability.toFixed(2));
+          }
+          function compareTreeNodes() {
+            const a = root
+                .descendants()
+                .find(
+                  (n) =>
+                    n.data.name === document.getElementById("math-a").value,
+                ),
+              b = root
+                .descendants()
+                .find(
+                  (n) =>
+                    n.data.name === document.getElementById("math-b").value,
+                );
+            const chain = new Set(b.ancestors()),
+              lca = a.ancestors().find((n) => chain.has(n));
+            const distance = a.divergence + b.divergence - 2 * lca.divergence,
+              edges = a.depth + b.depth - 2 * lca.depth;
+            const relation =
+              a === b
+                ? "A and B are the same node"
+                : b.ancestors().includes(a)
+                  ? "A is an ancestor of B"
+                  : a.ancestors().includes(b)
+                    ? "B is an ancestor of A"
+                    : "A and B are incomparable under ancestor-of";
+            document.getElementById("tree-math").textContent =
+              "Common ancestor: " +
+              lca.data.name +
+              " · weighted distance " +
+              distance.toFixed(5) +
+              " arbitrary divergence units · " +
+              edges +
+              " edges. " +
+              relation +
+              ".";
+            const chainText = (node) =>
+              node
+                .ancestors()
+                .reverse()
+                .slice(1)
+                .map((n) => n.demoProbability.toFixed(3))
+                .join(" × ") || "1 (root)";
+            document.getElementById("probability-math").textContent =
+              "Invented path P(A): " +
+              chainText(a) +
+              " = " +
+              a.pathProbability.toFixed(6) +
+              "; P(B): " +
+              chainText(b) +
+              " = " +
+              b.pathProbability.toFixed(6) +
+              ". At every split, outgoing probabilities sum to 1; all terminal path probabilities also sum to 1. Labels are rounded; products use full precision.";
+            window.newDirecTreeMath = {
+              distance,
+              edges,
+              ancestor: lca.data.name,
+              relation,
+              pA: a.pathProbability,
+              pB: b.pathProbability,
+              splitSums,
+              leafProbabilitySum: root
+                .leaves()
+                .reduce((sum, n) => sum + n.pathProbability, 0),
+            };
+            updateProbabilityLabels();
+          }
+          ["math-a", "math-b"].forEach((id) =>
+            root
+              .descendants()
+              .forEach((n) =>
+                document
+                  .getElementById(id)
+                  .add(new Option(n.data.name, n.data.name)),
+              ),
+          );
+          document.getElementById("math-a").value = BC.selected.id;
+          document.getElementById("math-b").value =
+            BC.selected.parent || BC.selected.id;
+          ["math-a", "math-b"].forEach(
+            (id) => (document.getElementById(id).onchange = compareTreeNodes),
+          );
+          document.getElementById("probability-labels").onchange =
+            updateProbabilityLabels;
+          compareTreeNodes();
+          layout();
+          select(
+            root.descendants().find((n) => n.data.name === BC.selected.id),
+          );
+          const lineagePicker = document.getElementById("lineage");
+          lineagePicker.replaceChildren(new Option("All clones", "all"));
+          groups.forEach((g) =>
+            lineagePicker.add(new Option(g.id + " · " + g.name, g.id)),
+          );
+          document.querySelector(".figure-header strong").textContent =
+            leaves.length + " illustrative sample tips";
+          window.bcTreeRecords = {
+            nodes: root.descendants().map((n) => ({
+              id: n.data.name,
+              parent: n.parent?.data.name || null,
+              clone: n.data.group,
+              isClone: !!n.data.isClone,
+            })),
+            selected: BC.selected.id,
+          };
+          document.getElementById("status").textContent =
+            "Ready · " +
+            BC.active.length +
+            " fictional clones · " +
+            leaves.length +
+            " sample tips · " +
+            root.descendants().length +
+            " total nodes · D3.js 7.9.0";
+          document.querySelector(".figure-header span").textContent =
+            " · " +
+            BC.active.length +
+            " clone records · " +
+            root.descendants().length +
+            " total nodes";
+        } catch (error) {
+          document.getElementById("status").textContent =
+            "Unable to draw the atlas: " + error.message;
+          console.error(error);
+        }
+      }
+    </script>
+  </body>
+</html>
